@@ -51,7 +51,7 @@ describe("the result screen, state by state", () => {
   });
 
   it("reported, retired and a failed check look different from each other", () => {
-    const [reported, retired, failed] = [ALL_TAP.reported, ALL_TAP.retired, ALL_TAP.checkFailed].map(resultView);
+    const [reported, retired, failed] = [ALL_TAP.reported, ALL_TAP.retired, ALL_TAP.checkFailed].map((o) => resultView(o));
     expect(new Set([reported!.headline, retired!.headline, failed!.headline]).size).toBe(3);
     expect(new Set([reported!.tone, retired!.tone]).size).toBe(2);
     expect(JSON.stringify(reported!.sections)).not.toBe(JSON.stringify(retired!.sections));
@@ -133,6 +133,19 @@ describe("a private item", () => {
     const view = resultView(ALL_TAP.privateItem);
     expect(view).toMatchObject({ headline: "Authentic", line: "The owner keeps this item's details private", product: null, productNote: null, buy: null, chips: [] });
     expect(JSON.stringify(view)).not.toContain("Day Cream");
+  });
+});
+
+describe("while it is not yet known whether the item is private", () => {
+  it("shows the verdict and holds the product back", () => {
+    const view = resultView(tapped(4), { detailsPending: true });
+    expect(view).toMatchObject({ headline: "Authentic", product: null, productNote: null, chips: [], sections: [], buy: null });
+    expect(JSON.stringify(view)).not.toMatch(/Day Cream|LOREAL|media\.tagit/);
+  });
+
+  it("shows it once the answer is in", () => {
+    expect(resultView(tapped(4), { detailsPending: false }).product?.name).toBe("Day Cream");
+    expect(resultView(tapped(4)).product?.name).toBe("Day Cream");
   });
 });
 

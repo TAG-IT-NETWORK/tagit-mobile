@@ -2,6 +2,7 @@ import {
   afterRetry,
   bareTap,
   isAuthentic,
+  listingNeededFor,
   listingOf,
   outcomeFromAppCheck,
   outcomeFromRecord,
@@ -10,6 +11,7 @@ import {
   withListing,
   type TapOutcome,
 } from "../outcome";
+import { historyRecordOf } from "../history-record";
 
 const CHAIN = { id: 84532, name: "Base Sepolia" };
 const item = (stateCode: number, over: Record<string, unknown> = {}) => ({
@@ -317,6 +319,38 @@ describe("the listing", () => {
       expect(withListing(outcome, listed)).toEqual(outcome);
       expect(withListing(outcome, { kind: "private" })).toEqual(outcome);
     }
+  });
+});
+
+describe("which results wait for their listing before anything is saved", () => {
+  it("a passed new or owned item does, by its record number", () => {
+    expect(listingNeededFor(outcomeFromShopperServer(200, item(3)))).toBe("63");
+    expect(listingNeededFor(outcomeFromShopperServer(200, item(4)))).toBe("63");
+  });
+
+  it("nothing else does", () => {
+    for (const outcome of [
+      outcomeFromShopperServer(200, item(5)),
+      outcomeFromShopperServer(200, item(6)),
+      outcomeFromShopperServer(200, item(1)),
+      bareTap("checkFailed"),
+      bareTap("ourSide"),
+      bareTap("newNotForSale"), // passed, but with no record to ask about
+      outcomeFromRecord(200, { tokenId: "64", stateCode: 3 }),
+      withListing(outcomeFromShopperServer(200, item(4)), { kind: "private" }),
+      withListing(outcomeFromShopperServer(200, item(3)), { kind: "listed", price: "$1.00" }),
+    ]) {
+      expect(listingNeededFor(outcome)).toBeNull();
+    }
+  });
+
+  it("what is saved for a private item carries no product name", () => {
+    const first = outcomeFromShopperServer(200, item(4));
+    expect(first.product?.name).toBe("LOREAL DAY Cream");
+    const final = withListing(first, { kind: "private" });
+    const line = historyRecordOf(final, null, new Date("2026-11-28T12:00:00.000Z"), 5);
+    expect(line).toMatchObject({ headline: "Authentic", productName: null, verified: true });
+    expect(JSON.stringify(line)).not.toContain("LOREAL");
   });
 });
 

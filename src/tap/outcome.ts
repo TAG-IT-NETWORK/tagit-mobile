@@ -300,6 +300,17 @@ export function listingOf(body: unknown): Listing {
 }
 
 /**
+ * The record number to ask the listing for, or null when this outcome is not
+ * one a listing can refine. An outcome that needs its listing is not final
+ * yet: it may still turn out to be a private item, so nothing about its
+ * product may be SAVED before the listing has answered.
+ */
+export function listingNeededFor(outcome: TapOutcome): string | null {
+  if (outcome.kind !== "tap" || outcome.record === null) return null;
+  return outcome.state === "newNotForSale" || outcome.state === "owned" ? outcome.record : null;
+}
+
+/**
  * Add what the item's record says about its listing to a finished tap.
  *
  * It can only ever refine a result that already passed: a new item becomes

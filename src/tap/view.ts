@@ -162,7 +162,16 @@ function technicalRows(outcome: TapOutcome): Array<{ label: string; value: strin
   return rows;
 }
 
-export function resultView(outcome: TapOutcome): ResultView {
+/**
+ * `detailsPending`: the verdict is in, but whether the owner keeps this item
+ * private is not known yet. Until it is, the product block is left out: a
+ * private item's name must not flash on screen first.
+ */
+export function resultView(
+  outcome: TapOutcome,
+  options: { detailsPending?: boolean } = {},
+): ResultView {
+  const pending = options.detailsPending === true;
   const copy: StateCopy = outcome.kind === "tap" ? TAP_STATES[outcome.state] : RECORD_STATES[outcome.state];
   const again = outcome.kind === "tap" && outcome.again;
   // A reopened link is an earlier check: it must not read "checked just now".
@@ -174,7 +183,7 @@ export function resultView(outcome: TapOutcome): ResultView {
   const showsProduct =
     outcome.product !== null ||
     (outcome.record !== null && (isAuthentic(outcome) || outcome.kind === "record") && outcome.state !== "privateItem" && outcome.state !== "noRecord" && outcome.state !== "notLoaded" && outcome.state !== "notANumber");
-  const product = showsProduct
+  const product = showsProduct && !pending
     ? {
         name: outcome.product?.name ?? WEB_COPY.product.fallbackName,
         brand: outcome.product?.brand ?? null,
@@ -197,7 +206,7 @@ export function resultView(outcome: TapOutcome): ResultView {
     line,
     notice: outcome.kind === "record" ? APP_COPY.noTagChecked : null,
     note: again ? APP_COPY.repeatNote : null,
-    chips: chipsFor(outcome),
+    chips: pending ? [] : chipsFor(outcome),
     product,
     productNote:
       outcome.kind === "tap" && outcome.state === "privateItem"
@@ -208,7 +217,7 @@ export function resultView(outcome: TapOutcome): ResultView {
     buy: canBuy
       ? { label: APP_COPY.buyButton(outcome.price!), hint: APP_COPY.buyOpensWeb, record: outcome.record! }
       : null,
-    sections: sectionsFor(outcome),
+    sections: pending ? [] : sectionsFor(outcome),
     technical: { title: WEB_COPY.technical.title, rows: technicalRows(outcome) },
     footer: WEB_COPY.honestStatus,
     action: WEB_COPY.actions.backHome,

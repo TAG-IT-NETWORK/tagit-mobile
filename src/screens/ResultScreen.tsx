@@ -21,7 +21,7 @@ import { addToHistory } from "../services/history";
 import { checkTag, checkoutUrl, loadListing, lookUpRecord, type CheckDeps } from "../tap/check";
 import { APP_COPY, type Tone } from "../tap/copy";
 import { historyRecordOf } from "../tap/history-record";
-import { isAuthentic, withListing, type TapOutcome } from "../tap/outcome";
+import { isAuthentic, listingNeededFor, withListing, type TapOutcome } from "../tap/outcome";
 import { checkingView, resultView, type ViewSection } from "../tap/view";
 import { colors } from "../theme/colors";
 import { fontSize, radius, spacing } from "../theme/spacing";
@@ -53,6 +53,7 @@ export function ResultScreen() {
 
   const [outcome, setOutcome] = useState<TapOutcome | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [detailsPending, setDetailsPending] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [buyProblem, setBuyProblem] = useState(false);
   const started = useRef(false);
@@ -77,6 +78,10 @@ export function ResultScreen() {
       const first =
         check.kind === "tag" ? await checkTag(check.sun, deps) : await lookUpRecord(check.record, deps);
       if (!alive) return;
+      // A passed item may still turn out to be private: its product is held
+      // back, on screen and in the history, until its record has answered.
+      const record = listingNeededFor(first);
+      setDetailsPending(record !== null);
       setOutcome(first);
       Haptics.notificationAsync(
         isAuthentic(first)
@@ -84,16 +89,25 @@ export function ResultScreen() {
           : Haptics.NotificationFeedbackType.Warning,
       ).catch(() => {});
 
-      // The history line is written on the side: the result never waits for it.
-      void addToHistory(
-        historyRecordOf(first, check.kind === "tag" ? check.sun : null, new Date(), Date.now() - startedAt),
-      ).catch(() => {});
+      // The history line is written on the side: the result never waits for
+      // it. It is written from the FINAL outcome, so the name of an item whose
+      // owner keeps it private is never saved to this phone.
+      const save = (final: TapOutcome) =>
+        void addToHistory(
+          historyRecordOf(final, check.kind === "tag" ? check.sun : null, new Date(), Date.now() - startedAt),
+        ).catch(() => {});
 
       // Whether a passed, new or owned item is for sale or private comes from
       // its record, asked for after the verdict is already on screen.
-      if (first.kind === "tap" && first.record && (first.state === "newNotForSale" || first.state === "owned")) {
-        const listing = await loadListing(first.record, deps);
-        if (alive) setOutcome((current) => (current === first ? withListing(first, listing) : current));
+      if (record === null) {
+        save(first);
+        return;
+      }
+      const refined = withListing(first, await loadListing(record, deps));
+      save(refined);
+      if (alive) {
+        setOutcome(refined);
+        setDetailsPending(false);
       }
     })();
 
@@ -102,7 +116,10 @@ export function ResultScreen() {
     };
   }, [check]);
 
-  const view = useMemo(() => (outcome ? resultView(outcome) : null), [outcome]);
+  const view = useMemo(
+    () => (outcome ? resultView(outcome, { detailsPending }) : null),
+    [outcome, detailsPending],
+  );
 
   if (!view) {
     const checking = checkingView(retrying);
