@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -24,51 +24,28 @@ type Nav = NativeStackNavigationProp<RootStackParamList, "Home">;
 
 export function HomeScreen() {
   const nav = useNavigation<Nav>();
-  const {
-    phase,
-    nfcStatus,
-    result,
-    sunData,
-    challenge,
-    error,
-    startScan,
-    startDemo,
-    cancel,
-    reset,
-  } = useVerify();
+  const { phase, nfcStatus, error, startScan, cancel, reset } = useVerify();
 
   const [tokenInput, setTokenInput] = useState("");
   const [demoMode, setDemoMode] = useState(false);
 
-  const tokenIdOverride = tokenInput ? parseInt(tokenInput, 10) || undefined : undefined;
-
-  // Navigate to result when verification completes
-  useEffect(() => {
-    if (phase === "done" && result) {
-      Haptics.notificationAsync(
-        result.verified
-          ? Haptics.NotificationFeedbackType.Success
-          : Haptics.NotificationFeedbackType.Warning,
-      ).catch(() => {});
-      nav.navigate("Result", { result, sunData, challenge });
-      // Reset after navigation so we can scan again
-      const timer = setTimeout(reset, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [phase, result, sunData, challenge, nav, reset]);
-
   const handlePress = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    if (phase === "scanning" || phase === "health-check" || phase === "challenging") {
+    if (phase === "scanning") {
       cancel();
       return;
     }
     if (demoMode) {
-      startDemo(tokenIdOverride);
-    } else {
-      startScan(tokenIdOverride);
+      // Developer demo: no tag is involved, so no check is claimed. The result
+      // screen shows what the brand's record says about this number.
+      nav.navigate("Result", { check: { kind: "record", record: tokenInput.trim() || "1" } });
+      return;
     }
-  }, [phase, demoMode, tokenIdOverride, cancel, startDemo, startScan]);
+    // The result screen opens the moment the tag is read; the check runs there.
+    void startScan().then((sun) => {
+      if (sun) nav.navigate("Result", { check: { kind: "tag", sun } });
+    });
+  }, [phase, demoMode, tokenInput, cancel, startScan, nav]);
 
   const nfcUnavailable = nfcStatus === "unsupported" && !demoMode;
 
@@ -85,7 +62,7 @@ export function HomeScreen() {
           accessibilityLabel="TAG IT logo"
         />
         <Text style={styles.logo}>TAG IT</Text>
-        <Text style={styles.subtitle}>NFC Verification</Text>
+        <Text style={styles.subtitle}>Product check</Text>
       </View>
 
       {/* Scan Button */}
@@ -95,17 +72,11 @@ export function HomeScreen() {
           onPress={handlePress}
           disabled={nfcUnavailable}
         />
-        {phase === "health-check" && (
-          <Text style={styles.hint}>Checking server...</Text>
-        )}
-        {phase === "challenging" && (
-          <Text style={styles.hint}>Generating challenge nonce...</Text>
-        )}
         {phase === "scanning" && (
-          <Text style={styles.hint}>Hold phone near NFC chip...</Text>
+          <Text style={styles.hint}>Hold the top of your phone on the tag…</Text>
         )}
         {phase === "idle" && nfcStatus === "unsupported" && !demoMode && (
-          <Text style={styles.hintWarn}>NFC is not available on this device.</Text>
+          <Text style={styles.hintWarn}>This phone can't read tags.</Text>
         )}
       </View>
 
@@ -121,7 +92,7 @@ export function HomeScreen() {
       {__DEV__ && (
         <>
           <View style={styles.section}>
-            <Text style={styles.inputLabel}>Token ID (dev override)</Text>
+            <Text style={styles.inputLabel}>Record number (dev demo)</Text>
             <TextInput
               style={styles.input}
               value={tokenInput}
@@ -135,7 +106,7 @@ export function HomeScreen() {
           <View style={styles.toggleRow}>
             <View>
               <Text style={styles.toggleLabel}>Demo Mode (dev)</Text>
-              <Text style={styles.toggleDesc}>Verify a sample item without a chip</Text>
+              <Text style={styles.toggleDesc}>Look up a record by number, without a tag</Text>
             </View>
             <Switch
               value={demoMode}

@@ -12,13 +12,22 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useHistory } from "../hooks/useHistory";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
+import { APP_COPY } from "../tap/copy";
+import { historyWords } from "../tap/history-record";
 import type { ScanRecord } from "../types/challenge";
+
+const TONE_COLOR = {
+  ok: colors.success,
+  warn: colors.warning,
+  bad: colors.error,
+  neutral: colors.textSecondary,
+} as const;
 
 function ScanRow({ item }: { item: ScanRecord }) {
   const time = new Date(item.timestamp).toLocaleString();
-  const badge = item.verified ? styles.badgeVerified : styles.badgeUnverified;
-  const badgeText = item.verified ? "VERIFIED" : "UNVERIFIED";
-  const badgeColor = item.verified ? colors.verified : colors.unverified;
+  // Lines saved by an older build carry no verdict words: see historyWords.
+  const badgeText = historyWords(item);
+  const badgeColor = TONE_COLOR[item.tone ?? (item.verified ? "ok" : "neutral")];
 
   return (
     <View style={styles.row}>
@@ -26,14 +35,15 @@ function ScanRow({ item }: { item: ScanRecord }) {
         <View style={[styles.badge, { borderColor: badgeColor, backgroundColor: badgeColor + "20" }]}>
           <Text style={[styles.badgeLabel, { color: badgeColor }]}>{badgeText}</Text>
         </View>
-        <Text style={styles.elapsed}>{item.elapsedMs}ms</Text>
       </View>
 
       <View style={styles.rowBody}>
-        <Text style={styles.rowToken}>Token #{item.tokenId}</Text>
-        <Text style={styles.rowMeta}>
-          {item.lifecycleState} · {item.chainName}
+        <Text style={styles.rowToken}>
+          {item.productName ?? (item.tokenId > 0 ? APP_COPY.recordNumber(String(item.tokenId)) : "No product")}
         </Text>
+        {item.productName && item.tokenId > 0 ? (
+          <Text style={styles.rowMeta}>{APP_COPY.recordNumber(String(item.tokenId))}</Text>
+        ) : null}
         <Text style={styles.rowTime}>{time}</Text>
       </View>
     </View>
@@ -45,8 +55,8 @@ export function HistoryScreen() {
 
   const confirmClear = () =>
     Alert.alert(
-      "Clear scan history?",
-      "This permanently deletes all saved scans on this device.",
+      "Clear check history?",
+      "This permanently deletes all saved checks on this phone.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Clear", style: "destructive", onPress: () => void clear() },
@@ -57,9 +67,9 @@ export function HistoryScreen() {
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       {records.length === 0 && !loading ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>No scans yet</Text>
+          <Text style={styles.emptyText}>No checks yet</Text>
           <Text style={styles.emptyHint}>
-            Verified scans will appear here
+            Products you check will appear here
           </Text>
         </View>
       ) : (

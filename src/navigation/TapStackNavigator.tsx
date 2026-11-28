@@ -3,15 +3,15 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { HomeScreen } from "../screens/HomeScreen";
 import { ResultScreen } from "../screens/ResultScreen";
 import { HistoryScreen } from "../screens/HistoryScreen";
+import { APP_COPY } from "../tap/copy";
 import { colors } from "../theme/colors";
 import type { RootStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 /**
- * The original verify flow (Home → Result → History), unchanged. It now lives
- * under the Tap tab instead of being the app root. Screen names and params are
- * identical to before so navigation calls inside the screens keep working.
+ * The tap flow (Home → Result → History) under the Tap tab. Since TAP-T11 the
+ * Result screen takes the tag that was read and runs the check itself.
  */
 export function TapStackNavigator() {
   return (
@@ -32,12 +32,12 @@ export function TapStackNavigator() {
       <Stack.Screen
         name="Result"
         component={ResultScreen}
-        options={{ title: "Verification Result" }}
+        options={{ title: APP_COPY.screenTitle }}
       />
       <Stack.Screen
         name="History"
         component={HistoryScreen}
-        options={{ title: "Scan History" }}
+        options={{ title: "Check history" }}
       />
     </Stack.Navigator>
   );

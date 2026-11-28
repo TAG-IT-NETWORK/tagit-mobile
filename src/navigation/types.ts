@@ -1,6 +1,4 @@
-import type { VerifyResponse } from "../types/api";
 import type { SunData } from "../types/nfc";
-import type { Challenge } from "../types/challenge";
 
 /**
  * Tap-tab stack — the original verify flow. Kept under the name
@@ -9,10 +7,13 @@ import type { Challenge } from "../types/challenge";
  */
 export type RootStackParamList = {
   Home: undefined;
+  /**
+   * The result screen runs the check itself (TAP-T11): it opens the moment a
+   * tag is read and shows the checking state. `record` is the developer demo:
+   * a look-up by number, with no tag involved.
+   */
   Result: {
-    result: VerifyResponse;
-    sunData: SunData | null;
-    challenge: Challenge | null;
+    check: { kind: "tag"; sun: SunData } | { kind: "record"; record: string };
   };
   History: undefined;
 };

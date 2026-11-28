@@ -1,0 +1,919 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`the result screen, state by state checkFailed 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "We couldn't verify this tag",
+  "line": "It didn't pass our check, so we can't confirm this product is authentic",
+  "note": null,
+  "notice": null,
+  "product": null,
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "Hold the top of your phone on the tag for a second.",
+          "title": "Tap the tag again",
+        },
+        {
+          "body": "Treat the product as unverified. A copied or damaged tag fails this check.",
+          "title": "Same result twice?",
+        },
+        {
+          "body": "An honest seller will want to know, and so will we.",
+          "title": "Tell the seller or the brand",
+        },
+      ],
+      "style": "steps",
+      "title": "What to do",
+    },
+    {
+      "items": [
+        {
+          "body": "Every authentic tag makes a new secret code on each tap. This one didn't pass.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": null,
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "bad",
+}
+`;
+
+exports[`the result screen, state by state linkIncomplete 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "This link is incomplete",
+  "line": "Tap the tag again to get a fresh link",
+  "note": null,
+  "notice": null,
+  "product": null,
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "Hold the top of your phone on the tag for a second.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": null,
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "warn",
+}
+`;
+
+exports[`the result screen, state by state linkUsed 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "This check has expired",
+  "line": "Each tap makes a one-time link, and this one was already used",
+  "note": null,
+  "notice": null,
+  "product": null,
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "Hold the top of your phone on the tag to get a fresh check.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": "Tap the tag again",
+    },
+    {
+      "items": [
+        {
+          "body": "A copied link, a screenshot or a forwarded message can't pass as a real check.",
+          "title": null,
+        },
+        {
+          "body": "Only a new tap on the real tag counts. It takes a second.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": "Why links expire",
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Tag ID",
+        "value": "04727B8AFF1890",
+      },
+      {
+        "label": "Times this tag was checked",
+        "value": "10",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "warn",
+}
+`;
+
+exports[`the result screen, state by state newForSale 1`] = `
+{
+  "action": "Check another product",
+  "buy": {
+    "hint": "Opens the secure checkout in your browser.",
+    "label": "Buy now · $49.50",
+    "record": "63",
+  },
+  "chips": [
+    "New",
+    "For sale",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Authentic",
+  "line": "Checked just now with the brand's record",
+  "note": null,
+  "notice": null,
+  "product": {
+    "brand": "LOREAL",
+    "image": "https://media.tagit.network/i/abc/lg.webp",
+    "name": "Day Cream",
+    "origin": "Germany",
+  },
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "New. No one has registered it yet.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": null,
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "63",
+      },
+      {
+        "label": "Record state",
+        "value": "Released for sale",
+      },
+      {
+        "label": "Tag ID",
+        "value": "04727B8AFF1890",
+      },
+      {
+        "label": "Times this tag was checked",
+        "value": "10",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "ok",
+}
+`;
+
+exports[`the result screen, state by state newNotForSale 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [
+    "New",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Authentic",
+  "line": "Checked just now with the brand's record",
+  "note": null,
+  "notice": null,
+  "product": {
+    "brand": "LOREAL",
+    "image": "https://media.tagit.network/i/abc/lg.webp",
+    "name": "Day Cream",
+    "origin": "Germany",
+  },
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "New. No one has registered it yet.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": null,
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "63",
+      },
+      {
+        "label": "Record state",
+        "value": "Released for sale",
+      },
+      {
+        "label": "Tag ID",
+        "value": "04727B8AFF1890",
+      },
+      {
+        "label": "Times this tag was checked",
+        "value": "10",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "ok",
+}
+`;
+
+exports[`the result screen, state by state noProduct 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Tag not linked to a product",
+  "line": "This is a real TAG IT tag, but no product is registered to it yet",
+  "note": null,
+  "notice": null,
+  "product": null,
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "If you bought this product, ask the seller or the brand about it.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": null,
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Tag ID",
+        "value": "04727B8AFF1890",
+      },
+      {
+        "label": "Times this tag was checked",
+        "value": "2",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "warn",
+}
+`;
+
+exports[`the result screen, state by state notReleased 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [
+    "Not released yet",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Not released for sale yet",
+  "line": "The tag is real, but the brand has not released this item",
+  "note": null,
+  "notice": null,
+  "product": {
+    "brand": "LOREAL",
+    "image": "https://media.tagit.network/i/abc/lg.webp",
+    "name": "Day Cream",
+    "origin": "Germany",
+  },
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "If someone is selling it, ask the brand before you buy.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": null,
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "63",
+      },
+      {
+        "label": "Record state",
+        "value": "Tag attached",
+      },
+      {
+        "label": "Tag ID",
+        "value": "04727B8AFF1890",
+      },
+      {
+        "label": "Times this tag was checked",
+        "value": "10",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "warn",
+}
+`;
+
+exports[`the result screen, state by state ourSide 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "We couldn't finish the check",
+  "line": "Something went wrong on our side. Your product may be fine",
+  "note": null,
+  "notice": null,
+  "product": null,
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "If it keeps happening, wait a minute and tap the tag again.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": null,
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "warn",
+}
+`;
+
+exports[`the result screen, state by state owned 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [
+    "Owned",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Authentic",
+  "line": "This item has a registered owner",
+  "note": null,
+  "notice": null,
+  "product": {
+    "brand": "LOREAL",
+    "image": "https://media.tagit.network/i/abc/lg.webp",
+    "name": "Day Cream",
+    "origin": "Germany",
+  },
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "Ask the seller to transfer it to you in the TAG IT app. Only the real owner can do that.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": "Buying it second-hand?",
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "63",
+      },
+      {
+        "label": "Record state",
+        "value": "Owned",
+      },
+      {
+        "label": "Tag ID",
+        "value": "04727B8AFF1890",
+      },
+      {
+        "label": "Times this tag was checked",
+        "value": "10",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "ok",
+}
+`;
+
+exports[`the result screen, state by state privateItem 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Authentic",
+  "line": "The owner keeps this item's details private",
+  "note": null,
+  "notice": null,
+  "product": null,
+  "productNote": null,
+  "sections": [],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "63",
+      },
+      {
+        "label": "Record state",
+        "value": "Owned",
+      },
+      {
+        "label": "Tag ID",
+        "value": "04727B8AFF1890",
+      },
+      {
+        "label": "Times this tag was checked",
+        "value": "10",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "ok",
+}
+`;
+
+exports[`the result screen, state by state reported 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [
+    "Reported",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Reported lost or stolen",
+  "line": "Please don't buy this item",
+  "note": null,
+  "notice": null,
+  "product": {
+    "brand": "LOREAL",
+    "image": "https://media.tagit.network/i/abc/lg.webp",
+    "name": "Day Cream",
+    "origin": "Germany",
+  },
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "The tag is real. The warning is about this item.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": null,
+    },
+    {
+      "items": [
+        {
+          "body": "This item was reported lost or stolen.",
+          "title": null,
+        },
+        {
+          "body": "The report is under review. This warning stays until it is closed.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": "What this means",
+    },
+    {
+      "items": [
+        {
+          "body": "Don't buy it or accept it as payment.",
+          "title": null,
+        },
+        {
+          "body": "If someone offered it to you, tell us where you saw it. It helps the owner get it back.",
+          "title": null,
+        },
+      ],
+      "style": "steps",
+      "title": "What to do",
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "63",
+      },
+      {
+        "label": "Record state",
+        "value": "Reported",
+      },
+      {
+        "label": "Tag ID",
+        "value": "04727B8AFF1890",
+      },
+      {
+        "label": "Times this tag was checked",
+        "value": "10",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "bad",
+}
+`;
+
+exports[`the result screen, state by state retired 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [
+    "Retired",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Retired",
+  "line": "This item was recycled and its record is closed",
+  "note": null,
+  "notice": null,
+  "product": {
+    "brand": "LOREAL",
+    "image": "https://media.tagit.network/i/abc/lg.webp",
+    "name": "Day Cream",
+    "origin": "Germany",
+  },
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "The tag is real. The warning is about this item.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": null,
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "63",
+      },
+      {
+        "label": "Record state",
+        "value": "Retired",
+      },
+      {
+        "label": "Tag ID",
+        "value": "04727B8AFF1890",
+      },
+      {
+        "label": "Times this tag was checked",
+        "value": "10",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "neutral",
+}
+`;
+
+exports[`when no tag was checked (the record) a new listed item 1`] = `
+{
+  "action": "Check another product",
+  "buy": {
+    "hint": "Opens the secure checkout in your browser.",
+    "label": "Buy now · $299.00",
+    "record": "64",
+  },
+  "chips": [
+    "New",
+    "For sale",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Registered product",
+  "line": "This is the brand's record for this item. To check the product in your hand, tap its tag",
+  "note": null,
+  "notice": "No tag was checked. This is what the brand's record says.",
+  "product": {
+    "brand": "RAY BAN",
+    "image": null,
+    "name": "Smart Glasses",
+    "origin": null,
+  },
+  "productNote": null,
+  "sections": [],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "64",
+      },
+      {
+        "label": "Record state",
+        "value": "Released for sale",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "neutral",
+}
+`;
+
+exports[`when no tag was checked (the record) a reported item 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [
+    "Reported",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Reported lost or stolen",
+  "line": "Please don't buy this item",
+  "note": null,
+  "notice": "No tag was checked. This is what the brand's record says.",
+  "product": {
+    "brand": "RAY BAN",
+    "image": null,
+    "name": "Smart Glasses",
+    "origin": null,
+  },
+  "productNote": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "body": "This item was reported lost or stolen.",
+          "title": null,
+        },
+        {
+          "body": "The report is under review. This warning stays until it is closed.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": "What this means",
+    },
+    {
+      "items": [
+        {
+          "body": "Don't buy it or accept it as payment.",
+          "title": null,
+        },
+        {
+          "body": "If someone offered it to you, tell us where you saw it. It helps the owner get it back.",
+          "title": null,
+        },
+      ],
+      "style": "steps",
+      "title": "What to do",
+    },
+  ],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "64",
+      },
+      {
+        "label": "Record state",
+        "value": "Reported",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "bad",
+}
+`;
+
+exports[`when no tag was checked (the record) a retired item 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [
+    "Retired",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Retired",
+  "line": "This item was recycled and its record is closed",
+  "note": null,
+  "notice": "No tag was checked. This is what the brand's record says.",
+  "product": {
+    "brand": "RAY BAN",
+    "image": null,
+    "name": "Smart Glasses",
+    "origin": null,
+  },
+  "productNote": null,
+  "sections": [],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "64",
+      },
+      {
+        "label": "Record state",
+        "value": "Retired",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "neutral",
+}
+`;
+
+exports[`when no tag was checked (the record) an owned item 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [
+    "Owned",
+  ],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "Registered product",
+  "line": "This is the brand's record for this item. To check the product in your hand, tap its tag",
+  "note": null,
+  "notice": "No tag was checked. This is what the brand's record says.",
+  "product": {
+    "brand": "RAY BAN",
+    "image": null,
+    "name": "Smart Glasses",
+    "origin": null,
+  },
+  "productNote": null,
+  "sections": [],
+  "technical": {
+    "rows": [
+      {
+        "label": "Record number",
+        "value": "64",
+      },
+      {
+        "label": "Record state",
+        "value": "Owned",
+      },
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "neutral",
+}
+`;
+
+exports[`when no tag was checked (the record) no record, and a record that did not load 1`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "No record with this number",
+  "line": "No product is registered under this number",
+  "note": null,
+  "notice": "No tag was checked. This is what the brand's record says.",
+  "product": null,
+  "productNote": null,
+  "sections": [],
+  "technical": {
+    "rows": [
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "neutral",
+}
+`;
+
+exports[`when no tag was checked (the record) no record, and a record that did not load 2`] = `
+{
+  "action": "Check another product",
+  "buy": null,
+  "chips": [],
+  "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "headline": "We couldn't load this record",
+  "line": "Something went wrong on our side. Please try again",
+  "note": null,
+  "notice": "No tag was checked. This is what the brand's record says.",
+  "product": null,
+  "productNote": null,
+  "sections": [],
+  "technical": {
+    "rows": [
+      {
+        "label": "Network",
+        "value": "Base Sepolia (test network)",
+      },
+    ],
+    "title": "Technical details",
+  },
+  "tone": "warn",
+}
+`;
