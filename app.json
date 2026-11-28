@@ -39,7 +39,7 @@
             {
               "scheme": "https",
               "host": "verify.tagit.network",
-              "pathPrefix": "/sun"
+              "path": "/sun"
             },
             {
               "scheme": "https",

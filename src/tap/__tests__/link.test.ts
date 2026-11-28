@@ -108,14 +108,14 @@ describe("each tap link starts one check", () => {
 describe("the app's configuration matches the code", () => {
   const expo = appConfig.expo as {
     ios: { bundleIdentifier: string; associatedDomains?: string[] };
-    android: { package: string; intentFilters?: Array<{ action: string; autoVerify?: boolean; category?: string[]; data: Array<{ scheme: string; host: string; pathPrefix?: string }> }> };
+    android: { package: string; intentFilters?: Array<{ action: string; autoVerify?: boolean; category?: string[]; data: Array<{ scheme: string; host: string; path?: string; pathPrefix?: string }> }> };
   };
 
   it("iPhone: the app is associated with exactly the tap-link hosts", () => {
     expect(expo.ios.associatedDomains).toEqual(TAP_LINK_HOSTS.map((host) => `applinks:${host}`));
   });
 
-  it("Android: one verified filter for https on the tap-link hosts, and only the two tap paths", () => {
+  it("Android: one verified filter for https on the tap-link hosts: /sun exactly, and what is under /01/", () => {
     const filters = expo.android.intentFilters ?? [];
     expect(filters).toHaveLength(1);
     const filter = filters[0]!;
@@ -124,7 +124,8 @@ describe("the app's configuration matches the code", () => {
     expect(filter.category?.slice().sort()).toEqual(["BROWSABLE", "DEFAULT"]);
     expect(filter.data).toEqual(
       TAP_LINK_HOSTS.flatMap((host) => [
-        { scheme: "https", host, pathPrefix: "/sun" },
+        // Exact: "/sunny" or "/sun/x" must stay in the browser.
+        { scheme: "https", host, path: "/sun" },
         { scheme: "https", host, pathPrefix: "/01/" },
       ]),
     );
