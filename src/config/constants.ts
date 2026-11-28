@@ -52,12 +52,3 @@ export function formatTimestamp(ts: number): string {
   if (ts === 0) return "N/A";
   return new Date(ts * 1000).toLocaleString();
 }
-
-/** Demo NFC payload for when NFC hardware is unavailable */
-export const DEMO_NFC_PAYLOAD = {
-  uid: "049F5032A16C80",
-  ctr: "000005",
-  cmac: "2446E5A3B7F81D90",
-  tokenId: 1,
-  rawUrl: "https://tagit.network/verify?uid=049F5032A16C80&ctr=000005&cmac=2446E5A3B7F81D90&t=1",
-};
