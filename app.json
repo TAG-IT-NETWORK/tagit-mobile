@@ -18,7 +18,10 @@
       "infoPlist": {
         "NFCReaderUsageDescription": "TAG IT uses NFC to verify the authenticity of your TAG IT–chipped items.",
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "associatedDomains": [
+        "applinks:verify.tagit.network"
+      ]
     },
     "android": {
       "adaptiveIcon": {
@@ -27,6 +30,28 @@
       "package": "network.tagit.oracular",
       "permissions": [
         "android.permission.NFC"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "verify.tagit.network",
+              "pathPrefix": "/sun"
+            },
+            {
+              "scheme": "https",
+              "host": "verify.tagit.network",
+              "pathPrefix": "/01/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "plugins": [

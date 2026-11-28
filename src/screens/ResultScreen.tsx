@@ -56,13 +56,32 @@ export function ResultScreen() {
   const [detailsPending, setDetailsPending] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [buyProblem, setBuyProblem] = useState(false);
-  const started = useRef(false);
+  // The check this screen has started. A re-render must never send a second
+  // check for one tap; a NEW tap arriving on this same screen (a tap link
+  // opened while a result is showing, TAP-T12) starts afresh.
+  const startedFor = useRef<unknown>(null);
+  const runNumber = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
-    // Once per screen: a re-render must never send a second check for one tap.
-    if (started.current) return;
-    started.current = true;
-    let alive = true;
+    if (startedFor.current === check) return;
+    startedFor.current = check;
+    setOutcome(null);
+    setRetrying(false);
+    setDetailsPending(false);
+    setDetailsOpen(false);
+    setBuyProblem(false);
+    // "Still the current check, on a screen that is still there." Kept in
+    // refs, not in the effect's clean-up, so that an effect which is run,
+    // cleaned up and run again for the same check does not strand its answer.
+    const run = ++runNumber.current;
+    const alive = () => mounted.current && runNumber.current === run;
     const startedAt = Date.now();
     const deps: CheckDeps = {
       fetch: (input, init) => fetch(input, init),
@@ -70,14 +89,14 @@ export function ResultScreen() {
       apiUrl: API_URL,
       appHeaders: askAuthHeaders(ASK_KEY, API_KEY),
       onRetry: () => {
-        if (alive) setRetrying(true);
+        if (alive()) setRetrying(true);
       },
     };
 
     void (async () => {
       const first =
         check.kind === "tag" ? await checkTag(check.sun, deps) : await lookUpRecord(check.record, deps);
-      if (!alive) return;
+      if (!alive()) return;
       // A passed item may still turn out to be private: its product is held
       // back, on screen and in the history, until its record has answered.
       const record = listingNeededFor(first);
@@ -105,15 +124,11 @@ export function ResultScreen() {
       }
       const refined = withListing(first, await loadListing(record, deps));
       save(refined);
-      if (alive) {
+      if (alive()) {
         setOutcome(refined);
         setDetailsPending(false);
       }
     })();
-
-    return () => {
-      alive = false;
-    };
   }, [check]);
 
   const view = useMemo(
