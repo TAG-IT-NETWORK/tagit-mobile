@@ -1,3 +1,4 @@
+import type { NavigatorScreenParams } from "@react-navigation/native";
 import type { SunData } from "../types/nfc";
 
 /**
@@ -48,7 +49,8 @@ export type ProfileStackParamList = {
 /** Bottom-tab navigator. */
 export type RootTabParamList = {
   Vault: undefined;
-  Tap: undefined;
+  /** A tap link that opened the app lands on the Tap tab's Result screen (TAP-T12). */
+  Tap: NavigatorScreenParams<RootStackParamList> | undefined;
   Agents: undefined;
   Ask: undefined;
   Profile: undefined;

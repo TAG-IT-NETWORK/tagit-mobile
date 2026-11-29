@@ -1,9 +1,15 @@
-import React from "react";
+import React, { useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, TextInput as RNTextInput } from "react-native";
-import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
+import {
+  NavigationContainer,
+  DefaultTheme,
+  useNavigationContainerRef,
+} from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { RootNavigator } from "./src/navigation/RootNavigator";
+import type { RootTabParamList } from "./src/navigation/types";
+import { useTapLinks } from "./src/tap/useTapLinks";
 import { colors } from "./src/theme/colors";
 
 // Honor iOS "Larger Text" up to +40% without breaking fixed-height chrome.
@@ -58,11 +64,15 @@ class ErrorBoundary extends React.Component<
 }
 
 export default function App() {
+  const navigation = useNavigationContainerRef<RootTabParamList>();
+  const [ready, setReady] = useState(false);
+  // A tap link that opened the app goes to the result screen (TAP-T12).
+  useTapLinks(navigation, ready);
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <ErrorBoundary>
-        <NavigationContainer theme={LightTheme}>
+        <NavigationContainer ref={navigation} onReady={() => setReady(true)} theme={LightTheme}>
           <RootNavigator />
         </NavigationContainer>
       </ErrorBoundary>
