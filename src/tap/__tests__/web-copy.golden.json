@@ -197,6 +197,14 @@
     "ourSide": {
       "tip": "If it keeps happening, wait a minute and tap the tag again."
     },
+    "linkPreview": {
+      "title": "Product check | TAG IT Verify",
+      "description": "Tap the tag on a product to check it with the brand's record."
+    },
+    "otherWay": {
+      "title": "Need a return, warranty help or a repair?",
+      "body": "You can still ask the brand directly, the way you normally would. A tag we couldn't check doesn't change your rights with the brand."
+    },
     "about": {
       "title": "About this product",
       "facts": {
@@ -316,6 +324,10 @@
     },
     "honestStatus": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
     "footerBrand": "TAG IT Network",
+    "privacy": {
+      "title": "What we keep when you tap",
+      "body": "Each tap is counted for the brand: which item, when, your country, region and city, your phone type and browser, and a code that tells one phone from another for a month. The record holds no IP address and nothing that names you, and it is deleted after 12 months."
+    },
     "buy": {
       "buttonNoPrice": "Buy now",
       "payBy": "Pay by",
@@ -386,5 +398,19 @@
       "lookupButton": "Look up",
       "notANumber": "Enter the record number as digits, like 58."
     }
+  },
+  "TAP_RESULT_KIND": {
+    "newForSale": "verified",
+    "newNotForSale": "verified",
+    "owned": "verified",
+    "privateItem": "verified",
+    "checkFailed": "failed",
+    "ourSide": "unknown",
+    "linkIncomplete": "unknown",
+    "linkUsed": "stale",
+    "reported": "conflicting",
+    "retired": "conflicting",
+    "notReleased": "notApplicable",
+    "noProduct": "notApplicable"
   }
 }

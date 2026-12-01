@@ -1,4 +1,4 @@
-import { RECORD_STATES, TAP_STATES, type TapStateKey } from "../copy";
+import { RECORD_STATES, TAP_STATES, WEB_COPY, type TapStateKey } from "../copy";
 import { bareTap, outcomeFromRecord, outcomeFromShopperServer, withListing, type TapOutcome } from "../outcome";
 import { checkingView, resultView } from "../view";
 
@@ -93,6 +93,29 @@ describe("the result screen, state by state", () => {
 
   it("a state with nothing read from the tag shows no tag rows", () => {
     expect(resultView(bareTap("checkFailed")).technical.rows).toEqual([{ label: "Network", value: "Base Sepolia (test network)" }]);
+  });
+});
+
+describe("another way to get service", () => {
+  const offered = (view: ReturnType<typeof resultView>) =>
+    view.sections.filter((section) => section.title === WEB_COPY.otherWay.title);
+
+  it("is offered exactly where the tap gave no answer, once, as the last thing to read", () => {
+    const noAnswer: TapStateKey[] = ["checkFailed", "ourSide", "linkIncomplete", "linkUsed"];
+    for (const key of Object.keys(ALL_TAP) as TapStateKey[]) {
+      const view = resultView(ALL_TAP[key]);
+      expect(offered(view).length).toBe(noAnswer.includes(key) ? 1 : 0);
+      if (noAnswer.includes(key)) {
+        const last = view.sections[view.sections.length - 1]!;
+        expect(last.title).toBe(WEB_COPY.otherWay.title);
+        expect(last.items).toEqual([{ title: null, body: WEB_COPY.otherWay.body }]);
+      }
+    }
+  });
+
+  it("is not shown on a record that was opened without a tap", () => {
+    expect(offered(resultView(outcomeFromRecord(404, null)))).toHaveLength(0);
+    expect(offered(resultView(outcomeFromRecord(0, null)))).toHaveLength(0);
   });
 });
 

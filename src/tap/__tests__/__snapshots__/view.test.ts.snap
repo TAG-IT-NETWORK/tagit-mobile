@@ -41,6 +41,16 @@ exports[`the result screen, state by state checkFailed 1`] = `
       "style": "text",
       "title": null,
     },
+    {
+      "items": [
+        {
+          "body": "You can still ask the brand directly, the way you normally would. A tag we couldn't check doesn't change your rights with the brand.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": "Need a return, warranty help or a repair?",
+    },
   ],
   "technical": {
     "rows": [
@@ -77,6 +87,16 @@ exports[`the result screen, state by state linkIncomplete 1`] = `
       ],
       "style": "text",
       "title": null,
+    },
+    {
+      "items": [
+        {
+          "body": "You can still ask the brand directly, the way you normally would. A tag we couldn't check doesn't change your rights with the brand.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": "Need a return, warranty help or a repair?",
     },
   ],
   "technical": {
@@ -128,6 +148,16 @@ exports[`the result screen, state by state linkUsed 1`] = `
       ],
       "style": "text",
       "title": "Why links expire",
+    },
+    {
+      "items": [
+        {
+          "body": "You can still ask the brand directly, the way you normally would. A tag we couldn't check doesn't change your rights with the brand.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": "Need a return, warranty help or a repair?",
     },
   ],
   "technical": {
@@ -403,6 +433,16 @@ exports[`the result screen, state by state ourSide 1`] = `
       ],
       "style": "text",
       "title": null,
+    },
+    {
+      "items": [
+        {
+          "body": "You can still ask the brand directly, the way you normally would. A tag we couldn't check doesn't change your rights with the brand.",
+          "title": null,
+        },
+      ],
+      "style": "text",
+      "title": "Need a return, warranty help or a repair?",
     },
   ],
   "technical": {
