@@ -102,6 +102,45 @@ export const TAP_STATES: Record<TapStateKey, StateCopy> = {
 };
 
 /**
+ * What a tap result comes to, in one of six words. A MIRROR of the web
+ * page's TAP_RESULT_KIND (pinned by web-copy.golden.json): only a tag that
+ * did not pass is "failed"; a check that could not be made is "unknown", a
+ * used link is "stale", a tag with no product is "notApplicable".
+ */
+export type ResultKind =
+  | "verified"
+  | "failed"
+  | "unknown"
+  | "stale"
+  | "conflicting"
+  | "notApplicable";
+
+export const TAP_RESULT_KIND: Record<TapStateKey, ResultKind> = {
+  newForSale: "verified",
+  newNotForSale: "verified",
+  owned: "verified",
+  privateItem: "verified",
+  checkFailed: "failed",
+  ourSide: "unknown",
+  linkIncomplete: "unknown",
+  linkUsed: "stale",
+  reported: "conflicting",
+  retired: "conflicting",
+  notReleased: "notApplicable",
+  noProduct: "notApplicable",
+};
+
+/**
+ * True when the tap left the shopper without an answer about the item: the
+ * tag did not pass, no check could be made, or the check is an old one. Those
+ * screens offer another way to get service.
+ */
+export function tapGaveNoAnswer(state: TapStateKey): boolean {
+  const kind = TAP_RESULT_KIND[state];
+  return kind === "failed" || kind === "unknown" || kind === "stale";
+}
+
+/**
  * What the brand's record says when NO tag was checked (a look-up by number,
  * or the developer demo). Never the words of a passed check.
  */
@@ -243,6 +282,10 @@ export const WEB_COPY = {
   },
   "ourSide": {
     "tip": "If it keeps happening, wait a minute and tap the tag again."
+  },
+  "otherWay": {
+    "title": "Need a return, warranty help or a repair?",
+    "body": "You can still ask the brand directly, the way you normally would. A tag we couldn't check doesn't change your rights with the brand."
   },
   "technical": {
     "title": "Technical details",

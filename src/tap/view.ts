@@ -3,6 +3,7 @@ import {
   RECORD_STATES,
   TAP_STATES,
   WEB_COPY,
+  tapGaveNoAnswer,
   type StateCopy,
   type Tone,
 } from "./copy";
@@ -100,6 +101,17 @@ const text = (title: string | null, ...bodies: string[]): ViewSection => ({
 });
 
 function sectionsFor(outcome: TapOutcome): ViewSection[] {
+  const sections = stateSections(outcome);
+  // A tap that gave no answer is never the end of the road for a return,
+  // warranty help or a repair: the brand's normal way still stands. The web
+  // page says the same, in the same words.
+  if (outcome.kind === "tap" && tapGaveNoAnswer(outcome.state)) {
+    sections.push(text(WEB_COPY.otherWay.title, WEB_COPY.otherWay.body));
+  }
+  return sections;
+}
+
+function stateSections(outcome: TapOutcome): ViewSection[] {
   if (outcome.kind === "record") {
     if (outcome.state === "reported") {
       return [
