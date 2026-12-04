@@ -30,6 +30,8 @@ interface ChatState {
   failLast: (key: string) => void;
   setStreaming: (key: string | null) => void;
   clearThread: (key: string) => void;
+  /** Every conversation on this phone (Profile → Clear Ask conversations). */
+  clearAll: () => void;
 }
 
 function makeId(): string {
@@ -55,6 +57,8 @@ export const useChatStore = create<ChatState>()(
       setStreaming: (streamingKey) => set({ streamingKey }),
 
       clearThread: (key) => set((s) => ({ threads: withoutThread(s.threads, key) })),
+
+      clearAll: () => set({ threads: {}, streamingKey: null }),
     }),
     {
       name: "tagit-chat",

@@ -28,7 +28,7 @@ export function matchesQuery(asset: AssetSummary, query: string): boolean {
   }
   if (asset.tokenId.toLowerCase().includes(q)) return true;
   // Same fallback AssetCard renders — users search what they see.
-  return norm(asset.name ?? `Asset #${asset.tokenId}`).includes(q);
+  return norm(asset.name ?? `Item ${asset.tokenId}`).includes(q);
 }
 
 /** True when the asset's lifecycle state passes the chip filter. */

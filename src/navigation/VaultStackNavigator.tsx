@@ -24,17 +24,17 @@ export function VaultStackNavigator() {
       <Stack.Screen
         name="VaultList"
         component={VaultListScreen}
-        options={{ title: "Vault" }}
+        options={{ title: "My items" }}
       />
       <Stack.Screen
         name="AssetDetail"
         component={VaultDetailScreen}
-        options={{ title: "Asset" }}
+        options={{ title: "Item" }}
       />
       <Stack.Screen
         name="Transfer"
         component={TransferScreen}
-        options={{ title: "Send asset" }}
+        options={{ title: "Give to someone" }}
       />
       <Stack.Screen
         name="OwnerAction"

@@ -46,7 +46,7 @@ export function TransferScreen({ route, navigation }: Props) {
   if (!from) {
     return (
       <View style={styles.center}>
-        <Text style={styles.err}>No wallet on this device.</Text>
+        <Text style={styles.err}>Set up My items first.</Text>
       </View>
     );
   }
@@ -57,7 +57,7 @@ export function TransferScreen({ route, navigation }: Props) {
       const to = validateRecipient(recipient, from);
       void prepare(to);
     } catch (e) {
-      setInputError(e instanceof InvalidRecipientError ? e.message : "Invalid recipient.");
+      setInputError(e instanceof InvalidRecipientError ? e.message : "That address doesn't look right.");
     }
   };
 
@@ -65,10 +65,10 @@ export function TransferScreen({ route, navigation }: Props) {
   if (phase === "idle" || phase === "preparing" || (phase === "error" && !prepared)) {
     return (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.h1}>Send asset #{tokenId}</Text>
+        <Text style={styles.h1}>Give item {tokenId}</Text>
         {assetName ? <Text style={styles.sub}>{assetName}</Text> : null}
 
-        <Text style={styles.label}>Recipient wallet address</Text>
+        <Text style={styles.label}>Recipient's address</Text>
         <TextInput
           style={styles.input}
           value={recipient}
@@ -90,11 +90,11 @@ export function TransferScreen({ route, navigation }: Props) {
           {phase === "preparing" ? (
             <ActivityIndicator color={colors.textInverse} />
           ) : (
-            <Text style={styles.primaryText}>Review transfer</Text>
+            <Text style={styles.primaryText}>Review</Text>
           )}
         </Pressable>
         <Text style={styles.note}>
-          Transfers are irreversible. This sends the asset out of your wallet on Base Sepolia.
+          This can't be undone. The item leaves My items and becomes theirs. Test network for now.
         </Text>
       </ScrollView>
     );
@@ -105,8 +105,8 @@ export function TransferScreen({ route, navigation }: Props) {
     return (
       <View style={styles.center}>
         <Ionicons name="checkmark-circle" size={64} color={colors.success} />
-        <Text style={styles.h1}>Asset sent</Text>
-        <Text style={styles.sub}>Asset #{tokenId} was transferred.</Text>
+        <Text style={styles.h1}>Item sent</Text>
+        <Text style={styles.sub}>Item {tokenId} is theirs now.</Text>
         {txHash ? <Text style={styles.mono}>{txHash.slice(0, 14)}…{txHash.slice(-6)}</Text> : null}
         <Pressable onPress={() => navigation.popToTop()} style={({ pressed }) => [styles.primaryBtn, styles.wide, pressed && styles.pressed]}>
           <Text style={styles.primaryText}>Done</Text>
@@ -121,10 +121,10 @@ export function TransferScreen({ route, navigation }: Props) {
       <View style={styles.center}>
         <ActivityIndicator color={colors.accent} size="large" />
         <Text style={styles.h1}>Sending…</Text>
-        <Text style={styles.sub}>Broadcast to Base Sepolia — confirming on-chain.</Text>
+        <Text style={styles.sub}>Sending it now. This can take a few seconds.</Text>
         {txHash ? <Text style={styles.mono}>{txHash.slice(0, 14)}…{txHash.slice(-6)}</Text> : null}
         <Pressable onPress={() => navigation.popToTop()} style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}>
-          <Text style={styles.secondaryText}>Close (keeps confirming)</Text>
+          <Text style={styles.secondaryText}>Close (it keeps going)</Text>
         </Pressable>
       </View>
     );
@@ -134,12 +134,12 @@ export function TransferScreen({ route, navigation }: Props) {
   const signing = phase === "signing";
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <Text style={styles.h1}>Confirm transfer</Text>
+      <Text style={styles.h1}>Confirm</Text>
 
       <View style={styles.card}>
         <Text style={styles.cardLabel}>SENDING</Text>
-        <Text style={styles.cardValue}>Asset #{decoded?.tokenId?.toString() ?? tokenId}</Text>
-        {assetName ? <Text style={styles.advisory}>{assetName} · metadata, not verified here</Text> : null}
+        <Text style={styles.cardValue}>Item {decoded?.tokenId?.toString() ?? tokenId}</Text>
+        {assetName ? <Text style={styles.advisory}>{assetName} · name as listed, not checked here</Text> : null}
       </View>
 
       <View style={styles.card}>
@@ -157,7 +157,7 @@ export function TransferScreen({ route, navigation }: Props) {
       </View>
       <View style={styles.metaRow}>
         <Text style={styles.metaLabel}>Network</Text>
-        <Text style={styles.metaValue}>Base Sepolia · Testnet</Text>
+        <Text style={styles.metaValue}>Test network</Text>
       </View>
 
       {error ? <Text style={styles.err}>{error}</Text> : null}
@@ -172,7 +172,7 @@ export function TransferScreen({ route, navigation }: Props) {
         ) : (
           <>
             <Ionicons name="finger-print" size={20} color={colors.textInverse} />
-            <Text style={styles.primaryText}>Confirm &amp; sign</Text>
+            <Text style={styles.primaryText}>Confirm and send</Text>
           </>
         )}
       </Pressable>

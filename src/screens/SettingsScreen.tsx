@@ -1,12 +1,17 @@
-import React, { useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Alert, StyleSheet } from "react-native";
+import React, { useCallback, useState } from "react";
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Alert, Linking, Switch, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
+import { haptic } from "../settings/haptic";
+import { useSettings } from "../settings/store";
+import { PROFILE_LINKS } from "../settings/profileLinks";
+import { useChatStore } from "../chat/store";
+import { useOwnedAssets } from "../vault/useVault";
 import type { Address } from "viem";
 import { useWallet } from "../wallet/useWallet";
 import { useBalance } from "../wallet/useBalance";
@@ -15,7 +20,7 @@ import { API_URL, VERIFIER_URL, DEV_OWNER } from "../config/env";
 import { BASE_SEPOLIA_CHAIN_ID } from "../onchain/addresses";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
-import type { ProfileStackParamList } from "../navigation/types";
+import type { ProfileStackParamList, RootTabParamList } from "../navigation/types";
 
 function shorten(addr: string): string {
   return addr.length > 12 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
@@ -47,6 +52,7 @@ function Row({
   onPress,
   destructive,
   first,
+  plain,
 }: {
   label: string;
   value?: string;
@@ -54,6 +60,8 @@ function Row({
   onPress?: () => void;
   destructive?: boolean;
   first?: boolean;
+  /** Tappable without looking like a link (no chevron). */
+  plain?: boolean;
 }) {
   const color = destructive ? colors.error : colors.text;
   const body = (
@@ -68,7 +76,7 @@ function Row({
             {value}
           </Text>
         )}
-        {onPress && !destructive && (
+        {onPress && !destructive && !plain && (
           <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         )}
       </View>
@@ -76,23 +84,152 @@ function Row({
   );
   if (!onPress) return body;
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.7} accessibilityRole="button">
+    <TouchableOpacity onPress={onPress} activeOpacity={plain ? 1 : 0.7} accessibilityRole={plain ? undefined : "button"}>
       {body}
     </TouchableOpacity>
   );
 }
 
+/** Taps on the version row that open the developer section. */
+const DEVELOPER_TAPS = 7;
+
+/**
+ * Profile: what you have, the settings that live on this phone, help, and
+ * About. The wallet, network and server details are for testers: they sit
+ * in a Developer info section that opens after seven taps on the version.
+ */
 export function SettingsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  const tabs = useNavigation<NavigationProp<RootTabParamList>>();
   const { activeAddress, mode, forget } = useWallet();
+  const { assets } = useOwnedAssets(DEV_OWNER || activeAddress);
+  const { records, clear: clearHistory, refresh: refreshHistory } = useHistory();
+  const haptics = useSettings((s) => s.haptics);
+  const setHaptics = useSettings((s) => s.setHaptics);
+  const clearChats = useChatStore((s) => s.clearAll);
+  const [versionTaps, setVersionTaps] = useState(0);
+  const developer = versionTaps >= DEVELOPER_TAPS;
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshHistory();
+    }, [refreshHistory]),
+  );
+
+  const confirmClearHistory = () =>
+    Alert.alert("Clear check history?", "This deletes the list of products you checked on this phone.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear", style: "destructive", onPress: () => void clearHistory() },
+    ]);
+
+  const confirmClearChats = () =>
+    Alert.alert("Clear Ask conversations?", "This deletes every Ask conversation on this phone.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear", style: "destructive", onPress: clearChats },
+    ]);
+
+  const open = (url: string) => void Linking.openURL(url).catch(() => {});
+
+  return (
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.stats}>
+          <Pressable
+            style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
+            onPress={() => tabs.navigate("Vault", { screen: "VaultList" })}
+            accessibilityRole="button"
+            accessibilityLabel={`${assets.length} items. Open My items.`}
+          >
+            <Text style={styles.statNumber}>{assets.length}</Text>
+            <Text style={styles.statLabel}>{assets.length === 1 ? "Item" : "Items"}</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
+            onPress={() => tabs.navigate("Tap", { screen: "History" })}
+            accessibilityRole="button"
+            accessibilityLabel={`${records.length} checks. Open check history.`}
+          >
+            <Text style={styles.statNumber}>{records.length}</Text>
+            <Text style={styles.statLabel}>{records.length === 1 ? "Check" : "Checks"}</Text>
+          </Pressable>
+        </View>
+
+        <Section title="Settings">
+          <View style={styles.row}>
+            <Ionicons name="phone-portrait-outline" size={20} color={colors.textSecondary} />
+            <Text style={styles.rowLabel}>Vibration</Text>
+            <View style={styles.rowRight}>
+              <Switch
+                value={haptics}
+                onValueChange={setHaptics}
+                trackColor={{ false: colors.border, true: colors.brand }}
+                thumbColor={colors.bg}
+                accessibilityLabel="Vibration"
+              />
+            </View>
+          </View>
+          <Row icon="document-lock-outline" label="What this phone stores" onPress={() => navigation.navigate("PhoneData")} />
+        </Section>
+
+        <Section title="Your data">
+          <Row first icon="time-outline" label="Clear check history" destructive onPress={confirmClearHistory} />
+          <Row icon="chatbubbles-outline" label="Clear Ask conversations" destructive onPress={confirmClearChats} />
+        </Section>
+
+        <Section title="Help">
+          <Row first icon="mail-outline" label="Contact us" onPress={() => open(PROFILE_LINKS.contact)} />
+          <Row icon="shield-outline" label="Privacy policy" onPress={() => open(PROFILE_LINKS.privacy)} />
+          <Row icon="document-text-outline" label="Terms" onPress={() => open(PROFILE_LINKS.terms)} />
+        </Section>
+
+        <Section title="About">
+          <Row
+            first
+            icon="information-circle-outline"
+            label="Version"
+            value={appVersion}
+            onPress={developer ? undefined : () => setVersionTaps((n) => n + 1)}
+            plain
+          />
+        </Section>
+
+        {developer ? (
+          <DeveloperInfo
+            activeAddress={activeAddress}
+            mode={mode}
+            forget={forget}
+            onReceive={() => navigation.navigate("Receive")}
+            onAgents={() => tabs.navigate("Agents", { screen: "AgentsList", initial: false })}
+          />
+        ) : null}
+
+        <Text style={styles.tagline}>TAG IT</Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** For testers: the wallet, the network and the servers this build talks to. */
+function DeveloperInfo({
+  activeAddress,
+  mode,
+  forget,
+  onReceive,
+  onAgents,
+}: {
+  activeAddress: string | null;
+  mode: string | null;
+  forget: () => Promise<void> | void;
+  onReceive: () => void;
+  onAgents: () => void;
+}) {
   const { eth } = useBalance((activeAddress as Address | null) ?? null);
-  const { clear: clearHistory } = useHistory();
   const [copied, setCopied] = useState(false);
 
   const copyAddress = async () => {
     if (!activeAddress) return;
     await Clipboard.setStringAsync(activeAddress);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    haptic.notify(Haptics.NotificationFeedbackType.Success);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -107,74 +244,52 @@ export function SettingsScreen() {
       ],
     );
 
-  const confirmClearHistory = () =>
-    Alert.alert("Clear scan history?", "This permanently deletes all saved scans on this device.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Clear", style: "destructive", onPress: () => void clearHistory() },
-    ]);
-
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Section title="Wallet">
-          <Row
-            first
-            icon="wallet-outline"
-            label="Address"
-            value={activeAddress ? shorten(activeAddress) : "No wallet"}
-          />
-          {activeAddress && (
-            <Row icon="information-circle-outline" label="Type" value={mode === "connected" ? "Connected" : "On-device"} />
-          )}
-          {activeAddress && <Row icon="cash-outline" label="Balance" value={eth ? `${eth} ETH` : "…"} />}
-          {/* Hidden under DEV_OWNER: the Vault then shows someone else's
-              assets, and soliciting deposits to the device wallet would
-              strand the user (same rule as the Transfer button). */}
-          {activeAddress && !DEV_OWNER && (
-            <Row icon="qr-code-outline" label="Receive" onPress={() => navigation.navigate("Receive")} />
-          )}
-          {activeAddress && (
-            <View style={[styles.row, styles.rowBorder, styles.addressBlock]}>
-              <Text style={styles.addressHint}>Full address</Text>
-              <Text style={styles.fullAddress} selectable>
-                {activeAddress}
+    <>
+      <Section title="Developer info · wallet">
+        <Row
+          first
+          icon="wallet-outline"
+          label="Address"
+          value={activeAddress ? shorten(activeAddress) : "No wallet"}
+        />
+        {activeAddress && (
+          <Row icon="information-circle-outline" label="Type" value={mode === "connected" ? "Connected" : "On-device"} />
+        )}
+        {activeAddress && <Row icon="cash-outline" label="Balance" value={eth ? `${eth} ETH` : "…"} />}
+        {/* Hidden under DEV_OWNER: the Vault then shows someone else's
+            assets, and soliciting deposits to the device wallet would
+            strand the user (same rule as the Transfer button). */}
+        {activeAddress && !DEV_OWNER && <Row icon="qr-code-outline" label="Receive" onPress={onReceive} />}
+        {activeAddress && (
+          <View style={[styles.row, styles.rowBorder, styles.addressBlock]}>
+            <Text style={styles.addressHint}>Full address</Text>
+            <Text style={styles.fullAddress} selectable>
+              {activeAddress}
+            </Text>
+            <TouchableOpacity onPress={copyAddress} style={styles.copyBtn} activeOpacity={0.7}>
+              <Ionicons
+                name={copied ? "checkmark" : "copy-outline"}
+                size={16}
+                color={copied ? colors.success : colors.accent}
+              />
+              <Text style={[styles.copyText, copied && { color: colors.success }]}>
+                {copied ? "Copied" : "Copy address"}
               </Text>
-              <TouchableOpacity onPress={copyAddress} style={styles.copyBtn} activeOpacity={0.7}>
-                <Ionicons
-                  name={copied ? "checkmark" : "copy-outline"}
-                  size={16}
-                  color={copied ? colors.success : colors.accent}
-                />
-                <Text style={[styles.copyText, copied && { color: colors.success }]}>
-                  {copied ? "Copied" : "Copy address"}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          {activeAddress && (
-            <Row icon="trash-outline" label="Forget wallet" destructive onPress={confirmForget} />
-          )}
-        </Section>
+            </TouchableOpacity>
+          </View>
+        )}
+        {activeAddress && <Row icon="trash-outline" label="Forget wallet" destructive onPress={confirmForget} />}
+      </Section>
 
-        <Section title="Network">
-          <Row first icon="link-outline" label="Chain" value={`Base Sepolia (${BASE_SEPOLIA_CHAIN_ID})`} />
-          <Row icon="shield-checkmark-outline" label="Verifier" value={host(VERIFIER_URL)} />
-          <Row icon="server-outline" label="Backend" value={host(API_URL)} />
-        </Section>
-
-        <Section title="Data">
-          <Row first icon="trash-outline" label="Clear scan history" destructive onPress={confirmClearHistory} />
-        </Section>
-
-        <Section title="About">
-          <Row first icon="pricetag-outline" label="App" value="TAG IT" />
-          <Row icon="cube-outline" label="Version" value={appVersion} />
-          <Row icon="globe-outline" label="Verification" value="ERC-8004" />
-        </Section>
-
-        <Text style={styles.tagline}>TAG IT — verify what&apos;s real.</Text>
-      </ScrollView>
-    </SafeAreaView>
+      <Section title="Developer info · network">
+        <Row first icon="link-outline" label="Chain" value={`Base Sepolia (${BASE_SEPOLIA_CHAIN_ID})`} />
+        <Row icon="shield-checkmark-outline" label="Verifier" value={host(VERIFIER_URL)} />
+        <Row icon="server-outline" label="Backend" value={host(API_URL)} />
+        <Row icon="globe-outline" label="Agent standard" value="ERC-8004" />
+        <Row icon="hardware-chip-outline" label="Network agents" onPress={onAgents} />
+      </Section>
+    </>
   );
 }
 
@@ -215,6 +330,19 @@ const styles = StyleSheet.create({
   rowLabel: { fontSize: fontSize.md, color: colors.text },
   rowRight: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: spacing.xs },
   rowValue: { flexShrink: 1, textAlign: "right", fontSize: fontSize.sm, color: colors.textSecondary, fontFamily: "monospace" },
+  stats: { flexDirection: "row", gap: spacing.md },
+  stat: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  pressed: { opacity: 0.7 },
+  statNumber: { fontSize: 30, fontWeight: "800", color: colors.text, letterSpacing: -0.5 },
+  statLabel: { fontSize: fontSize.sm, color: colors.textMuted, fontWeight: "600", marginTop: 2 },
   tagline: {
     textAlign: "center",
     color: colors.textMuted,

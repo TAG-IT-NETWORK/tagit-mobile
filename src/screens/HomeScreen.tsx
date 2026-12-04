@@ -15,6 +15,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { haptic } from "../settings/haptic";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Button } from "../components/design/Button";
 import { Card } from "../components/design/Card";
@@ -61,7 +62,7 @@ export function HomeScreen() {
   const noReader = nfcStatus === "unsupported" && !demoMode;
 
   const start = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    haptic.impact(Haptics.ImpactFeedbackStyle.Medium);
     if (reading) {
       cancel();
       return;

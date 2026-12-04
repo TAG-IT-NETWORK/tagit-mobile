@@ -27,7 +27,7 @@ export function OnboardingScreen({ onCreateEmbedded, onConnectExternal }: Props)
     } catch (e) {
       // Rendered inline — a rejection here (keystore failure, cancelled
       // biometric prompt) must not vanish as an unhandled rejection.
-      setCreateError(e instanceof Error ? e.message : "Could not create the wallet");
+      setCreateError(e instanceof Error ? e.message : "Couldn't set up My items");
     } finally {
       setBusy(false);
     }
@@ -38,8 +38,8 @@ export function OnboardingScreen({ onCreateEmbedded, onConnectExternal }: Props)
       <Ionicons name="shield-checkmark" size={56} color={colors.primary} />
       <Text style={styles.title}>Welcome to TAG IT</Text>
       <Text style={styles.subtitle}>
-        Your wallet holds your verified physical assets. No seed phrase, no gas —
-        secured by this device.
+        My items keeps the things you own. A key kept safely on this phone shows
+        they are yours. Nothing to remember, nothing to pay.
       </Text>
 
       <Pressable
@@ -52,7 +52,7 @@ export function OnboardingScreen({ onCreateEmbedded, onConnectExternal }: Props)
         ) : (
           <>
             <Ionicons name="add-circle-outline" size={22} color={colors.textInverse} />
-            <Text style={styles.primaryText}>Create my wallet</Text>
+            <Text style={styles.primaryText}>Set up My items</Text>
           </>
         )}
       </Pressable>
@@ -70,7 +70,7 @@ export function OnboardingScreen({ onCreateEmbedded, onConnectExternal }: Props)
       >
         <Ionicons name="link-outline" size={20} color={colors.textSecondary} />
         <Text style={styles.secondaryText}>
-          Connect existing wallet{onConnectExternal ? "" : " (soon)"}
+          Connect another app{onConnectExternal ? "" : " (soon)"}
         </Text>
       </Pressable>
     </View>

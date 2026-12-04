@@ -35,7 +35,7 @@ export function AssetCard({ asset, onPress }: Props) {
         />
       </View>
       <Text style={styles.title} numberOfLines={1}>
-        {asset.name ?? `Asset #${asset.tokenId}`}
+        {asset.name ?? `Item ${asset.tokenId}`}
       </Text>
       <View style={styles.row}>
         <Text style={styles.tokenId}>#{asset.tokenId}</Text>

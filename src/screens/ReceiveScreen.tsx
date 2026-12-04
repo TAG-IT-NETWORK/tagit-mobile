@@ -12,6 +12,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
+import { haptic } from "../settings/haptic";
 import QRCode from "react-native-qrcode-svg";
 import { useWallet } from "../wallet/useWallet";
 import { buildReceivePayload } from "../wallet/receive";
@@ -34,7 +35,7 @@ export function ReceiveScreen(_props: Props) {
   const copyAddress = async () => {
     if (!payload) return;
     await Clipboard.setStringAsync(payload);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    haptic.notify(Haptics.NotificationFeedbackType.Success);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };

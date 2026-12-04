@@ -51,10 +51,10 @@ describe("matchesQuery", () => {
   });
 
   it("matches the displayed fallback title for unnamed assets", () => {
-    // The card shows "Asset #99" — searching what you see must work.
-    expect(matchesQuery(NAMELESS, "asset")).toBe(true);
-    expect(matchesQuery(NAMELESS, "Asset #99")).toBe(true);
-    expect(matchesQuery(ROLEX, "asset")).toBe(false);
+    // The card shows "Item 99" — searching what you see must work.
+    expect(matchesQuery(NAMELESS, "item")).toBe(true);
+    expect(matchesQuery(NAMELESS, "Item 99")).toBe(true);
+    expect(matchesQuery(ROLEX, "item")).toBe(false);
   });
 
   it("matches NFD-decomposed metadata names typed as precomposed input", () => {

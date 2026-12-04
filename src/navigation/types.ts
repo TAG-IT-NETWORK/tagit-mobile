@@ -38,11 +38,18 @@ export type VaultStackParamList = {
  */
 export type AskStackParamList = {
   AskHome: undefined;
-  Chat: { assetTokenId?: string } | undefined;
+  /** `starter`: a question sent once when the conversation opens (from an agent). */
+  Chat: { assetTokenId?: string; starter?: string } | undefined;
 };
 
-/** Agents tab stack — read-only directory of TAG IT's network agents. */
+/**
+ * Agents tab stack: the shopper's five agents (AgentsHome, Agent). The
+ * read-only directory of the network's back-end agents (AgentsList,
+ * AgentDetail) is reached from Profile → Developer info.
+ */
 export type AgentsStackParamList = {
+  AgentsHome: undefined;
+  Agent: { agent: import("../agents/helpers").AgentId };
   AgentsList: undefined;
   AgentDetail: { agent: import("../agents/types").AgentSummary };
 };
@@ -51,14 +58,15 @@ export type AgentsStackParamList = {
 export type ProfileStackParamList = {
   Profile: undefined;
   Receive: undefined;
+  PhoneData: undefined;
 };
 
 /** Bottom-tab navigator. */
 export type RootTabParamList = {
-  Vault: undefined;
+  Vault: NavigatorScreenParams<VaultStackParamList> | undefined;
   /** A tap link that opened the app lands on the Tap tab's Result screen (TAP-T12). */
   Tap: NavigatorScreenParams<RootStackParamList> | undefined;
-  Agents: undefined;
+  Agents: NavigatorScreenParams<AgentsStackParamList> | undefined;
   Ask: NavigatorScreenParams<AskStackParamList> | undefined;
-  Profile: undefined;
+  Profile: NavigatorScreenParams<ProfileStackParamList> | undefined;
 };
