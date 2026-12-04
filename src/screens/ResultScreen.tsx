@@ -16,6 +16,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RouteProp } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { haptic } from "../settings/haptic";
 import { AssetImage } from "../components/AssetImage";
 import { usePhotoRatio } from "../hooks/usePhotoRatio";
 import { Button } from "../components/design/Button";
@@ -214,7 +215,7 @@ export function ResultScreen() {
       setTicked(done);
       setStage("done");
       clock.setValue(10_000);
-      Haptics.notificationAsync(feel).catch(() => {});
+      haptic.notify(feel);
       return;
     }
 
@@ -235,7 +236,7 @@ export function ResultScreen() {
       }).start();
     });
     at(p.nextTick, () => setTicked(done));
-    at(p.reveal, () => Haptics.notificationAsync(feel).catch(() => {}));
+    at(p.reveal, () => haptic.notify(feel));
     at(p.leave + 260, () => setStage("done"));
   }, [outcome, check, clock]);
 

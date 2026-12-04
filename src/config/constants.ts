@@ -13,13 +13,15 @@ export type LifecycleState = (typeof LIFECYCLE_STATES)[number];
 
 /** Display names for lifecycle states */
 export const STATE_DISPLAY_NAMES: Record<string, string> = {
-  NONE: "None",
-  MINTED: "Minted",
-  BOUND: "Bound",
-  ACTIVATED: "Activated",
-  CLAIMED: "Claimed",
-  FLAGGED: "Flagged",
-  RECYCLED: "Recycled",
+  // The shopper's words, the same as the check result (src/tap/view.ts
+  // REGISTRY_STATE_WORDS); the enum names stay in code only.
+  NONE: "Not registered",
+  MINTED: "Registered",
+  BOUND: "Tag attached",
+  ACTIVATED: "Released for sale",
+  CLAIMED: "Owned",
+  FLAGGED: "Reported",
+  RECYCLED: "Retired",
   UNKNOWN: "Unknown",
 };
 

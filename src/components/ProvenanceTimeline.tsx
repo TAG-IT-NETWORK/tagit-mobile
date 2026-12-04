@@ -35,7 +35,7 @@ export function ProvenanceTimeline({ events }: Props) {
           <View style={styles.body}>
             <Text style={styles.label}>{e.label}</Text>
             <Text style={styles.meta}>
-              {e.timestamp ? formatTimestamp(e.timestamp) : `Block ${e.blockNumber}`}
+              {e.timestamp ? formatTimestamp(e.timestamp) : "Date not recorded"}
             </Text>
           </View>
         </View>

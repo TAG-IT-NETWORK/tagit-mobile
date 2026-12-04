@@ -57,7 +57,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
   if (!owner) {
     return (
       <View style={styles.center}>
-        <Text style={styles.err}>No wallet on this device.</Text>
+        <Text style={styles.err}>Set up My items first.</Text>
       </View>
     );
   }
@@ -65,7 +65,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
   const validate = (): string | null => {
     if (copy.needsPrice) {
       const p = price.trim();
-      if (!PRICE_RE.test(p) || Number(p) <= 0) return "Enter a price in USDC, e.g. 25 or 19.99 (up to 6 decimals).";
+      if (!PRICE_RE.test(p) || Number(p) <= 0) return "Enter a price, e.g. 25 or 19.99.";
     }
     if (copy.reasons && chip === "other" && !note.trim()) return "Tell us briefly what happened.";
     return null;
@@ -80,7 +80,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
       action,
       params,
       owner,
-      prompt: `${copy.title} — asset #${tokenId}`,
+      prompt: `${copy.title} — item ${tokenId}`,
     });
   };
 
@@ -100,14 +100,14 @@ export function OwnerActionScreen({ route, navigation }: Props) {
         />
         <Text style={styles.h1}>{failed ? "Could not complete" : copy.doneTitle}</Text>
         {failed ? (
-          <Text style={styles.sub}>{result.error ?? "The network rejected the action. Nothing changed."}</Text>
+          <Text style={styles.sub}>{result.error ?? "It didn't go through. Nothing changed."}</Text>
         ) : scheduled ? (
           <Text style={styles.sub}>
-            Asset #{tokenId} will be recycled {when ? `on ${when}` : `in ${RECYCLE_GRACE_HOURS} hours`}. Until then you can cancel from the
-            asset page.
+            Item {tokenId} will be recycled {when ? `on ${when}` : `in ${RECYCLE_GRACE_HOURS} hours`}. Until then you can cancel from the
+            item's page.
           </Text>
         ) : (
-          <Text style={styles.sub}>Asset #{tokenId}{assetName ? ` · ${assetName}` : ""}</Text>
+          <Text style={styles.sub}>Item {tokenId}{assetName ? ` · ${assetName}` : ""}</Text>
         )}
         {result.txHash ? (
           <Text style={styles.mono}>
@@ -133,7 +133,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
         <View style={{ flex: 1 }}>
           <Text style={styles.h1Left}>{copy.title}</Text>
           <Text style={styles.subLeft}>
-            Asset #{tokenId}
+            Item {tokenId}
             {assetName ? ` · ${assetName}` : ""}
           </Text>
         </View>
@@ -178,7 +178,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
 
       {copy.needsPrice ? (
         <>
-          <Text style={styles.label}>Price (USDC)</Text>
+          <Text style={styles.label}>Price (US$)</Text>
           <TextInput
             style={styles.input}
             value={price}
@@ -188,7 +188,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
             keyboardType="decimal-pad"
             editable={!busy}
           />
-          <Text style={styles.note}>Paid in USDC on Base Sepolia · settles to your wallet</Text>
+          <Text style={styles.note}>Paid to you in digital US dollars · test network for now</Text>
         </>
       ) : null}
 
@@ -227,7 +227,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
           </>
         )}
       </Pressable>
-      <Text style={styles.note}>You'll confirm with Face ID / fingerprint or your device passcode. Your wallet signs a message — no gas, no funds move.</Text>
+      <Text style={styles.note}>You'll confirm with Face ID, your fingerprint or your passcode. This phone confirms it's you; nothing is paid.</Text>
       <Pressable
         onPress={() => {
           reset();

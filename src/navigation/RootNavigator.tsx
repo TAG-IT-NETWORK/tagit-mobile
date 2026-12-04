@@ -18,7 +18,8 @@ const BAR_CONTENT = 60; // icon + label area above the home-indicator inset
 
 /**
  * Root bottom-tab navigator. The verify flow lives inside the center Tap tab.
- * Order keeps Tap centered: Vault · Agents · [Tap] · Ask · Profile.
+ * Order keeps Tap centered: My items · Agents · [Tap] · Ask · Profile.
+ * (The first tab's route is still named "Vault"; only its label changed.)
  * Profile (wallet + settings) replaces the old dead Market placeholder and
  * makes Settings reachable from every tab. Bar height tracks the safe-area
  * inset so labels never crowd the home indicator.
@@ -46,6 +47,7 @@ export function RootNavigator() {
         name="Vault"
         component={VaultStackNavigator}
         options={{
+          tabBarLabel: "My items",
           tabBarIcon: ({ color }) => <Ionicons name="cube-outline" size={TAB_ICON} color={color} />,
         }}
       />
@@ -54,7 +56,7 @@ export function RootNavigator() {
         component={AgentsStackNavigator}
         options={{
           tabBarIcon: ({ color }) => (
-            <Ionicons name="hardware-chip-outline" size={TAB_ICON} color={color} />
+            <Ionicons name="people-outline" size={TAB_ICON} color={color} />
           ),
         }}
       />

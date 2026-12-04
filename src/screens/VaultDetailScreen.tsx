@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -32,6 +32,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
   const { asset, loading, error } = useAssetDetail(tokenId, refresh);
   // The photo's box takes the photo's own shape, so it is never cropped.
   const [heroRatio, onHeroSize] = usePhotoRatio(asset ? detailImageUri(asset) : undefined);
+  const [techOpen, setTechOpen] = useState(false);
   const { activeAddress } = useWallet();
   // Ownership gates read the chain: the API renders the owner truncated on
   // its public tier ("0x3Ed1…F113"), which can never equal a wallet address.
@@ -66,7 +67,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
   if (error || !asset) {
     return (
       <View style={styles.center}>
-        <Text style={styles.error}>{error ?? "Asset not found"}</Text>
+        <Text style={styles.error}>{error ?? "Item not found"}</Text>
       </View>
     );
   }
@@ -93,7 +94,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
       </View>
 
       <View style={styles.titleRow}>
-        <Text style={styles.title}>{asset.name ?? `Asset #${asset.tokenId}`}</Text>
+        <Text style={styles.title}>{asset.name ?? `Item ${asset.tokenId}`}</Text>
         <View style={[styles.badge, { backgroundColor: badge + "22", borderColor: badge }]}>
           <Text style={[styles.badgeText, { color: badge }]}>{stateLabel(asset.stateCode)}</Text>
         </View>
@@ -115,7 +116,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
           style={({ pressed }) => [styles.sendBtn, pressed && { opacity: 0.85 }]}
         >
           <Ionicons name="paper-plane-outline" size={18} color={colors.text} />
-          <Text style={styles.sendText}>Send / Transfer</Text>
+          <Text style={styles.sendText}>Give to someone</Text>
         </Pressable>
       ) : null}
 
@@ -127,15 +128,9 @@ export function VaultDetailScreen({ route, navigation }: Props) {
         onAction={(action) => navigation.navigate("OwnerAction", { tokenId: asset.tokenId, assetName: asset.name, action })}
       />
 
-      <View style={styles.facts}>
-        <Fact label="Token ID" value={`#${asset.tokenId}`} />
-        <Fact label="Owner" value={shortenAddress(owner)} />
-        {asset.tagHash ? <Fact label="NFC tag" value={shortenHash(asset.tagHash)} /> : null}
-      </View>
-
       {asset.attributes && asset.attributes.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Attributes</Text>
+          <Text style={styles.sectionTitle}>Details</Text>
           <View style={styles.attrs}>
             {asset.attributes.map((a, i) => (
               <View key={`${a.trait_type}-${i}`} style={styles.attr}>
@@ -148,9 +143,27 @@ export function VaultDetailScreen({ route, navigation }: Props) {
       ) : null}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Provenance</Text>
+        <Text style={styles.sectionTitle}>History</Text>
         <ProvenanceTimeline events={asset.provenance} />
       </View>
+
+      {/* The record's technical facts, closed by default (as on the check result). */}
+      <Pressable
+        onPress={() => setTechOpen((o) => !o)}
+        style={styles.techToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: techOpen }}
+      >
+        <Text style={styles.sectionTitle}>Technical details</Text>
+        <Ionicons name={techOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
+      </Pressable>
+      {techOpen ? (
+        <View style={styles.facts}>
+          <Fact label="Record number" value={asset.tokenId} />
+          <Fact label="Owner" value={shortenAddress(owner)} />
+          {asset.tagHash ? <Fact label="Tag ID" value={shortenHash(asset.tagHash)} /> : null}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -185,6 +198,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   image: { width: "100%", height: "100%" },
+  techToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.lg, paddingVertical: spacing.sm },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",

@@ -18,7 +18,9 @@ describe("lifecycle state mapping", () => {
   });
 
   it("produces display labels", () => {
-    expect(stateLabel(3)).toBe("Activated");
+    expect(stateLabel(3)).toBe("Released for sale");
+    expect(stateLabel(4)).toBe("Owned");
+    expect(stateLabel(5)).toBe("Reported");
     expect(stateLabel(99)).toBe("Unknown");
   });
 

@@ -17,7 +17,6 @@ import { useWallet } from "../wallet/useWallet";
 import { useOwnedAssets } from "../vault/useVault";
 import { availableStates, filterAssets, type StateFilter } from "../vault/filter";
 import { AssetCard } from "../components/AssetCard";
-import { WalletPill } from "../components/WalletPill";
 import { OnboardingScreen } from "./OnboardingScreen";
 import { DEV_OWNER } from "../config/env";
 import { STATE_DISPLAY_NAMES } from "../config/constants";
@@ -40,12 +39,8 @@ export function VaultListScreen({ navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep the active wallet visible in the header.
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => <WalletPill address={activeAddress} />,
-    });
-  }, [navigation, activeAddress]);
+  // The wallet address is no longer shown here: shoppers see My items, and
+  // the address lives in Profile → Developer info.
 
   // Dev override: query a known holder so the Vault is populated for demos.
   // Cache-first (META-T38): the persisted per-owner list renders instantly;
@@ -81,7 +76,7 @@ export function VaultListScreen({ navigation }: Props) {
     if (!restored && status === "error") {
       return (
         <View style={styles.center}>
-          <Text style={styles.error}>{walletError ?? "Could not read the device keystore."}</Text>
+          <Text style={styles.error}>{walletError ?? "Couldn't open this phone's secure storage."}</Text>
           <Text style={styles.hint} onPress={() => void restore()}>
             Tap to retry
           </Text>
@@ -127,8 +122,8 @@ export function VaultListScreen({ navigation }: Props) {
   if (assets.length === 0) {
     return (
       <View style={styles.center}>
-        <Text style={styles.empty}>No assets yet.</Text>
-        <Text style={styles.hint}>Tap an item's TAG IT chip to claim it.</Text>
+        <Text style={styles.empty}>No items yet.</Text>
+        <Text style={styles.hint}>Tap an item's tag to claim it.</Text>
       </View>
     );
   }
@@ -146,12 +141,12 @@ export function VaultListScreen({ navigation }: Props) {
           style={styles.searchInput}
           value={query}
           onChangeText={setQuery}
-          placeholder="Search name or #id"
+          placeholder="Search name or number"
           placeholderTextColor={colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
-          accessibilityLabel="Search assets"
+          accessibilityLabel="Search items"
         />
         {query.length > 0 && (
           <Pressable onPress={() => setQuery("")} hitSlop={14} accessibilityLabel="Clear search">
@@ -201,7 +196,7 @@ export function VaultListScreen({ navigation }: Props) {
         }
         ListEmptyComponent={
           <View style={styles.noMatches}>
-            <Text style={styles.empty}>No matching assets.</Text>
+            <Text style={styles.empty}>No matching items.</Text>
             <Pressable onPress={clearFilters} hitSlop={8} accessibilityRole="button">
               <Text style={styles.hint}>Clear search & filters</Text>
             </Pressable>

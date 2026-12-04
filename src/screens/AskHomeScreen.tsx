@@ -4,17 +4,17 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
-import { AssetImage } from "../components/AssetImage";
 import { Button } from "../components/design/Button";
 import { Card } from "../components/design/Card";
 import { TagGlyph } from "../components/design/TagGlyph";
 import { Wash } from "../components/design/Wash";
 import { ASK_COPY } from "../chat/copy";
-import { checkedChoices, ownedChoices, type AskChoice } from "../chat/picker";
+import { checkedChoices, ownedChoices } from "../chat/picker";
+import { ItemChoices } from "../components/ItemChoices";
 import { useHistory } from "../hooks/useHistory";
 import { useOwnedAssets } from "../vault/useVault";
 import { useWallet } from "../wallet/useWallet";
-import { colors, tones, toneRgba } from "../theme/colors";
+import { colors, toneRgba } from "../theme/colors";
 import { shadow } from "../theme/spacing";
 import type { AskStackParamList, RootTabParamList } from "../navigation/types";
 
@@ -76,8 +76,8 @@ export function AskHomeScreen({ navigation }: Props) {
           </Card>
         ) : null}
 
-        {checked.length > 0 ? <Group title={ASK_COPY.justChecked} choices={checked} onOpen={open} /> : null}
-        {owned.length > 0 ? <Group title={ASK_COPY.yourItems} choices={owned} onOpen={open} /> : null}
+        {checked.length > 0 ? <ItemChoices title={ASK_COPY.justChecked} choices={checked} onOpen={(c) => open(c.record)} /> : null}
+        {owned.length > 0 ? <ItemChoices title={ASK_COPY.yourItems} choices={owned} onOpen={(c) => open(c.record)} /> : null}
 
         <Card>
         <Pressable
@@ -97,45 +97,6 @@ export function AskHomeScreen({ navigation }: Props) {
         </Card>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-function Group({ title, choices, onOpen }: { title: string; choices: AskChoice[]; onOpen: (record: string) => void }) {
-  return (
-    <View style={styles.group}>
-      <Text style={styles.groupTitle} accessibilityRole="header">
-        {title}
-      </Text>
-      <Card>
-        {choices.map((c, i) => (
-          <Pressable
-            key={`${c.source}-${c.record}`}
-            onPress={() => onOpen(c.record)}
-            style={({ pressed }) => [styles.row, i > 0 && styles.rowBorder, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel={`${c.title}. ${c.subtitle}`}
-          >
-            <View style={[styles.thumb, c.tone ? { backgroundColor: tones[c.tone].bg } : null]}>
-              {c.image ? (
-                <AssetImage uri={c.image} recyclingKey={c.record} style={styles.thumbImage} fallbackIconSize={22} />
-              ) : (
-                <TagGlyph size={24} color={c.tone ? tones[c.tone].text : colors.textMuted} strokeWidth={3.6} />
-              )}
-              {c.tone ? <View style={[styles.toneDot, { backgroundColor: tones[c.tone].sealA }]} /> : null}
-            </View>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle} numberOfLines={1}>
-                {c.title}
-              </Text>
-              <Text style={styles.rowSub} numberOfLines={1}>
-                {c.subtitle}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </Pressable>
-        ))}
-      </Card>
-    </View>
   );
 }
 
@@ -164,10 +125,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   line: { marginTop: 6, fontSize: 16, lineHeight: 23, color: colors.textSecondary, textAlign: "center", maxWidth: 340 },
-  group: { gap: 8 },
-  groupTitle: { fontSize: 13, fontWeight: "700", color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.6, paddingHorizontal: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64 },
-  rowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
   pressed: { backgroundColor: colors.surface },
   thumb: {
     width: 44,
@@ -178,8 +136,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  thumbImage: { width: "100%", height: "100%" },
-  toneDot: { position: "absolute", right: 4, bottom: 4, width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: colors.bg },
   generalIcon: { backgroundColor: colors.accentDim },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
