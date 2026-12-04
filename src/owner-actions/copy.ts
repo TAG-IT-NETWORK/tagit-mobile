@@ -42,7 +42,7 @@ export const ACTION_COPY: Record<OwnerActionKind, OwnerActionCopy> = {
     title: "List for sale",
     hint: "Set your price",
     blurb:
-      "Your item shows as for sale, at your price, to anyone who taps its tag. When a buyer pays, the item passes to them and the money is paid to you. You can take it off sale any time before it sells.",
+      "Your item is listed for sale at your price. When a buyer pays, the item passes to them and the money is paid to you. You can take it off sale any time before it sells.",
     icon: "pricetag-outline",
     tone: "primary",
     confirmLabel: "List at this price",

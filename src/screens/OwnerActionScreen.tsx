@@ -188,7 +188,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
             keyboardType="decimal-pad"
             editable={!busy}
           />
-          <Text style={styles.note}>Paid to you in USDC, a digital US dollar · test network for now</Text>
+          <Text style={styles.note}>Paid to you in digital US dollars · test network for now</Text>
         </>
       ) : null}
 

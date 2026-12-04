@@ -30,7 +30,11 @@ interface ChatState {
   failLast: (key: string) => void;
   setStreaming: (key: string | null) => void;
   clearThread: (key: string) => void;
-  /** Every conversation on this phone (Profile → Clear Ask conversations). */
+  /**
+   * Every conversation on this phone (Profile → Clear Ask conversations),
+   * except one an answer is still streaming into: its stream is still open
+   * and will finish into it.
+   */
   clearAll: () => void;
 }
 
@@ -58,7 +62,11 @@ export const useChatStore = create<ChatState>()(
 
       clearThread: (key) => set((s) => ({ threads: withoutThread(s.threads, key) })),
 
-      clearAll: () => set({ threads: {}, streamingKey: null }),
+      clearAll: () =>
+        set((s) => {
+          const live = s.streamingKey ? s.threads[s.streamingKey] : undefined;
+          return { threads: live && s.streamingKey ? { [s.streamingKey]: live } : {} };
+        }),
     }),
     {
       name: "tagit-chat",

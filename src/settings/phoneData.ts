@@ -10,7 +10,7 @@
 export const PHONE_DATA = {
   // No promise about deleting the app: on an iPhone, secure-storage entries
   // can outlive the app being deleted.
-  intro: "Everything below stays on this phone.",
+  intro: "These are kept on this phone:",
   stored: [
     {
       icon: "key-outline",

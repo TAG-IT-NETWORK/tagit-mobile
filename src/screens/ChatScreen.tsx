@@ -55,12 +55,16 @@ export function ChatScreen({ route, navigation }: Props) {
     if (messages.length > 0) listRef.current?.scrollToEnd({ animated: true });
   }, [messages]);
 
-  // An agent opened this conversation with its question: ask it once. If
-  // another answer is still on its way, leave it in the box instead.
+  // An agent opened this conversation with its question: ask it once. Not
+  // again if it is already the last question asked here; if another answer
+  // is still on its way, leave it in the box instead.
   const starter = route.params?.starter;
   useEffect(() => {
     if (!starter) return;
-    if (streaming || busyElsewhere) setInput(starter);
+    const lastQuestion = [...messages].reverse().find((m) => m.role === "user");
+    if (lastQuestion?.content === starter) {
+      // already asked: just show the conversation
+    } else if (streaming || busyElsewhere) setInput(starter);
     else send(starter);
     navigation.setParams({ starter: undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
