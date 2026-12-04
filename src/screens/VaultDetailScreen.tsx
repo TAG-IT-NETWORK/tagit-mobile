@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import { useAssetDetail } from "../vault/useVault";
 import { useOnChainOwner } from "../vault/useOnChainOwner";
 import { detailImageUri } from "../vault/display";
 import { AssetImage } from "../components/AssetImage";
+import { photoBoxRatio } from "../vault/photoRatio";
 import { useWallet } from "../wallet/useWallet";
 import { ProvenanceTimeline } from "../components/ProvenanceTimeline";
 import { OwnerActionsPanel } from "../components/OwnerActionsPanel";
@@ -29,6 +30,8 @@ type Props = NativeStackScreenProps<VaultStackParamList, "AssetDetail">;
 export function VaultDetailScreen({ route, navigation }: Props) {
   const { tokenId, refresh } = route.params;
   const { asset, loading, error } = useAssetDetail(tokenId, refresh);
+  // The photo's box takes the photo's own shape, so it is never cropped.
+  const [photoSize, setPhotoSize] = useState<{ uri: string; w: number; h: number } | null>(null);
   const { activeAddress } = useWallet();
   // Ownership gates read the chain: the API renders the owner truncated on
   // its public tier ("0x3Ed1…F113"), which can never equal a wallet address.
@@ -69,16 +72,23 @@ export function VaultDetailScreen({ route, navigation }: Props) {
   }
 
   const badge = stateColor(asset.stateCode);
+  const heroUri = detailImageUri(asset);
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <View style={styles.hero}>
+      <View
+        style={[
+          styles.hero,
+          { aspectRatio: photoSize && photoSize.uri === heroUri ? photoBoxRatio(photoSize.w, photoSize.h) : 1 },
+        ]}
+      >
         <AssetImage
-          uri={detailImageUri(asset)}
+          uri={heroUri}
           blurhash={asset.blurhash}
           recyclingKey={asset.tokenId}
           style={styles.image}
           fallbackIconSize={64}
+          onSize={(w, h) => heroUri && setPhotoSize({ uri: heroUri, w, h })}
         />
       </View>
 

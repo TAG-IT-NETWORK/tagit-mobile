@@ -17,6 +17,7 @@ import type { RouteProp } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { AssetImage } from "../components/AssetImage";
+import { photoBoxRatio } from "../vault/photoRatio";
 import { Button } from "../components/design/Button";
 import { Card } from "../components/design/Card";
 import { CheckingFrame, FRAME_TOP, RING_SIZE, type StepState } from "../components/design/CheckingFrame";
@@ -170,6 +171,7 @@ export function ResultScreen() {
 
   // ── Stages and the one clock ──────────────────────────────────────────────
   const [stage, setStage] = useState<Stage>("checking");
+  const [photoSize, setPhotoSize] = useState<{ uri: string; w: number; h: number } | null>(null);
   const [slow, setSlow] = useState(false);
   const [ticked, setTicked] = useState(0);
   const [pace, setPace] = useState<(typeof PACE)[keyof typeof PACE]>(PACE.full);
@@ -304,6 +306,8 @@ export function ResultScreen() {
       .getParent<NavigationProp<RootTabParamList>>()
       ?.navigate("Ask", { screen: "Chat", params: { assetTokenId: record }, initial: false });
   const photo = view?.product?.image ? (mediaVariantUrl(view.product.image, "lg") ?? view.product.image) : undefined;
+  // The photo's box takes the photo's own shape, so it is never cropped.
+  const photoRatio = photoSize && photoSize.uri === photo ? photoBoxRatio(photoSize.w, photoSize.h) : 1;
   const basics = [view?.product?.brand, view?.product?.origin].filter(Boolean).join(" · ");
 
   return (
@@ -353,8 +357,14 @@ export function ResultScreen() {
           <Animated.View style={[styles.product, rise(0)]}>
             {photo ? (
               <View style={[styles.photoShadow, { shadowColor: toneRgba(view.tone, 1) }]}>
-                <View style={styles.photo}>
-                  <AssetImage uri={photo} recyclingKey={outcome?.record ?? "product"} style={styles.photoImage} fallbackIconSize={48} />
+                <View style={[styles.photo, { aspectRatio: photoRatio }]}>
+                  <AssetImage
+                    uri={photo}
+                    recyclingKey={outcome?.record ?? "product"}
+                    style={styles.photoImage}
+                    fallbackIconSize={48}
+                    onSize={(w, h) => setPhotoSize({ uri: photo, w, h })}
+                  />
                   {view.chips.length > 0 ? (
                     <View style={styles.chipsOver}>
                       <Chips labels={view.chips} />
