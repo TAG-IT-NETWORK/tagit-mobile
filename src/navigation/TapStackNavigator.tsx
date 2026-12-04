@@ -20,6 +20,7 @@ export function TapStackNavigator() {
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.text,
         headerTitleStyle: { fontWeight: "700" },
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.bg },
         animation: "slide_from_right",
       }}

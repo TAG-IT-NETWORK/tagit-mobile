@@ -1,55 +1,86 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  Animated,
+  Easing,
   Linking,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useNavigation, useRoute, type NavigationProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RouteProp } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { AssetImage } from "../components/AssetImage";
+import { Button } from "../components/design/Button";
+import { Card } from "../components/design/Card";
+import { CheckingFrame, FRAME_TOP, RING_SIZE, type StepState } from "../components/design/CheckingFrame";
+import { Seal } from "../components/design/Seal";
+import { Wash } from "../components/design/Wash";
 import { API_KEY, API_URL, ASK_KEY, VERIFIER_URL } from "../config/env";
+import { useReducedMotion } from "../hooks/useReducedMotion";
 import { askAuthHeaders } from "../services/ask-request";
 import { addToHistory } from "../services/history";
 import { checkTag, checkoutUrl, loadListing, lookUpRecord, type CheckDeps } from "../tap/check";
-import { APP_COPY, type Tone } from "../tap/copy";
+import { APP_COPY } from "../tap/copy";
 import { historyRecordOf } from "../tap/history-record";
 import { isAuthentic, listingNeededFor, withListing, type TapOutcome } from "../tap/outcome";
-import { checkingView, resultView, type ViewSection } from "../tap/view";
-import { colors } from "../theme/colors";
-import { fontSize, radius, spacing } from "../theme/spacing";
-import { resultThumbUri } from "../vault/display";
-import type { RootStackParamList } from "../navigation/types";
+import { resultView, stepsDoneFor, type ViewSection } from "../tap/view";
+import { colors, tones, toneRgba } from "../theme/colors";
+import { mediaVariantUrl } from "../vault/mapAsset";
+import type { RootStackParamList, RootTabParamList } from "../navigation/types";
 
 type ResultNav = NativeStackNavigationProp<RootStackParamList, "Result">;
 type ResultRoute = RouteProp<RootStackParamList, "Result">;
 
-const TONE: Record<Tone, { fg: string; bg: string; icon: keyof typeof Ionicons.glyphMap }> = {
-  ok: { fg: colors.success, bg: colors.successDim, icon: "checkmark-circle" },
-  warn: { fg: colors.warning, bg: colors.warningDim, icon: "alert-circle" },
-  bad: { fg: colors.error, bg: colors.errorDim, icon: "close-circle" },
-  neutral: { fg: colors.textSecondary, bg: colors.surface, icon: "information-circle" },
-};
+// ── The wrap-up, as on the web page (stage.module.css) ─────────────────────
+// After the answer lands: the remaining steps tick, the verdict arrives large
+// where the ring was, holds, then settles into its place at the top while the
+// rest of the page comes up under it. One clock drives all of it.
+
+/** The checking frame stays at least this long, so it never flashes past. */
+const MIN_ON_SCREEN_MS = 600;
+/** When "This usually takes…" gives way to "Still checking…". */
+const STILL_CHECKING_AFTER_MS = 4000;
+
+const PACE = {
+  full: { nextTick: 140, reveal: 220, leave: 920 },
+  brisk: { nextTick: 70, reveal: 120, leave: 740 },
+} as const;
+const SETTLE_MS = 620;
+
+// Where things sit, so the verdict can start in the ring's place. The seal's
+// centre and the headline's top, in the page and in the frame:
+const CONTENT_TOP = 8;
+const HERO_TOP = 12;
+const SEAL = 72;
+const SEAL_BIG = RING_SIZE - 8; // the ring, less its stroke
+const SEAL_DY = FRAME_TOP + RING_SIZE / 2 - (CONTENT_TOP + HERO_TOP + SEAL / 2);
+const TITLE_DY = FRAME_TOP + RING_SIZE / 2 + SEAL_BIG / 2 + 24 - (CONTENT_TOP + HERO_TOP + SEAL + 14);
+
+const SETTLE = Easing.bezier(0.22, 1, 0.36, 1);
+
+type Stage = "checking" | "landing" | "done";
 
 /**
- * The result of a product check (TAP-T11).
+ * The result of a product check (TAP-T11), in the web page's design.
  *
  * The screen opens the moment a tag is read and runs the check itself, so the
- * shopper sees "Checking your product…" here instead of waiting on the tap
- * screen. What it shows for each outcome is decided by `resultView` (pure and
- * snapshot-tested); this component only lays that out.
+ * shopper watches "Checking your product…" here. What it shows for each
+ * outcome is decided by `resultView` (pure and snapshot-tested); this
+ * component lays that out and moves it.
  */
 export function ResultScreen() {
   const nav = useNavigation<ResultNav>();
   const route = useRoute<ResultRoute>();
   const { check } = route.params;
+  const reducedMotion = useReducedMotion();
+  const { height: windowHeight } = useWindowDimensions();
 
   const [outcome, setOutcome] = useState<TapOutcome | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -62,6 +93,10 @@ export function ResultScreen() {
   const startedFor = useRef<unknown>(null);
   const runNumber = useRef(0);
   const mounted = useRef(true);
+  const startedAtRef = useRef(Date.now());
+  // The check the outcome on screen answers. In the render where a new check
+  // arrives, `outcome` still holds the last check's answer for a moment.
+  const outcomeFor = useRef<unknown>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -83,6 +118,7 @@ export function ResultScreen() {
     const run = ++runNumber.current;
     const alive = () => mounted.current && runNumber.current === run;
     const startedAt = Date.now();
+    startedAtRef.current = startedAt;
     const deps: CheckDeps = {
       fetch: (input, init) => fetch(input, init),
       verifierUrl: VERIFIER_URL,
@@ -101,12 +137,8 @@ export function ResultScreen() {
       // back, on screen and in the history, until its record has answered.
       const record = listingNeededFor(first);
       setDetailsPending(record !== null);
+      outcomeFor.current = check;
       setOutcome(first);
-      Haptics.notificationAsync(
-        isAuthentic(first)
-          ? Haptics.NotificationFeedbackType.Success
-          : Haptics.NotificationFeedbackType.Warning,
-      ).catch(() => {});
 
       // The history line is written on the side: the result never waits for
       // it. It is written from the FINAL outcome, so the name of an item whose
@@ -136,36 +168,130 @@ export function ResultScreen() {
     [outcome, detailsPending],
   );
 
-  if (!view) {
-    const checking = checkingView(retrying);
-    return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
-        <View style={styles.checking} accessibilityLiveRegion="polite">
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.checkingTitle} accessibilityRole="header">
-            {checking.title}
-          </Text>
-          <Text style={styles.checkingLine}>{checking.line}</Text>
-          <View style={styles.steps}>
-            {checking.steps.map((step, i) => (
-              <View key={step} style={styles.stepRow}>
-                <Ionicons
-                  name={i === 0 ? "checkmark-circle" : "ellipse-outline"}
-                  size={18}
-                  color={i === 0 ? colors.success : colors.textMuted}
-                />
-                <Text style={styles.stepText}>{step}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  // ── Stages and the one clock ──────────────────────────────────────────────
+  const [stage, setStage] = useState<Stage>("checking");
+  const [slow, setSlow] = useState(false);
+  const [ticked, setTicked] = useState(0);
+  const [pace, setPace] = useState<(typeof PACE)[keyof typeof PACE]>(PACE.full);
+  const clock = useRef(new Animated.Value(0)).current;
+  // The first answer starts the wrap-up; a refined answer (the listing) only
+  // changes what is shown, never replays it.
+  const landedFor = useRef<unknown>(null);
+  // The wrap-up's timers belong to the check, not to a render: only a new
+  // check or leaving the screen stops them.
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const reducedRef = useRef(reducedMotion);
+  reducedRef.current = reducedMotion;
 
-  const tone = TONE[view.tone];
+  // A new check: back to the checking frame.
+  useEffect(() => {
+    setStage("checking");
+    setTicked(0);
+    setSlow(false);
+    clock.stopAnimation();
+    clock.setValue(0);
+    landedFor.current = null;
+    const slowTimer = setTimeout(() => setSlow(true), STILL_CHECKING_AFTER_MS);
+    return () => {
+      clearTimeout(slowTimer);
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+    };
+  }, [check, clock]);
+
+  useEffect(() => {
+    // Only this check's own answer lands it: never the last check's answer,
+    // which is still in `outcome` in the render where a new check arrives.
+    if (!outcome || outcomeFor.current !== check || landedFor.current === check) return;
+    landedFor.current = check;
+    const done = stepsDoneFor(outcome);
+    const feel = isAuthentic(outcome)
+      ? Haptics.NotificationFeedbackType.Success
+      : Haptics.NotificationFeedbackType.Warning;
+
+    if (reducedRef.current) {
+      setTicked(done);
+      setStage("done");
+      clock.setValue(10_000);
+      Haptics.notificationAsync(feel).catch(() => {});
+      return;
+    }
+
+    const took = Date.now() - startedAtRef.current;
+    const p = took >= MIN_ON_SCREEN_MS ? PACE.brisk : PACE.full;
+    const wait = Math.max(0, MIN_ON_SCREEN_MS - took);
+    setPace(p);
+    const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, wait + ms));
+
+    at(0, () => {
+      setTicked(Math.min(done, 2));
+      setStage("landing");
+      Animated.timing(clock, {
+        toValue: p.leave + SETTLE_MS + 700,
+        duration: p.leave + SETTLE_MS + 700,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }).start();
+    });
+    at(p.nextTick, () => setTicked(done));
+    at(p.reveal, () => Haptics.notificationAsync(feel).catch(() => {}));
+    at(p.leave + 260, () => setStage("done"));
+  }, [outcome, check, clock]);
+
+  // ── Checking: the frame alone ─────────────────────────────────────────────
+  const stepStates = (): [StepState, StepState, StepState] => {
+    if (stage === "checking") {
+      return check.kind === "tag" ? ["done", "active", "waiting"] : ["active", "waiting", "waiting"];
+    }
+    // The check is over: a step that did not finish is not "in progress" any more.
+    return [0, 1, 2].map((i) => (i < ticked ? "done" : "waiting")) as [StepState, StepState, StepState];
+  };
+
+  const showFrame = stage !== "done";
+
+  // ── The answer ───────────────────────────────────────────────────────────
+  // One tree for both: the checking frame is the same element before and
+  // after the answer lands, so its ring never restarts.
+  const { reveal, leave } = pace;
+  const t = (input: number[], output: number[], easing?: (v: number) => number) =>
+    clock.interpolate({ inputRange: input, outputRange: output, easing, extrapolate: "clamp" });
+  const landing = stage !== "done" || !reducedMotion;
+  const headOpacity = t([reveal, reveal + 80], [1, 0]);
+  const frameStyle = { opacity: t([leave, leave + 240], [1, 0]) };
+  const sealMove = landing
+    ? {
+        transform: [
+          { translateY: t([leave, leave + SETTLE_MS], [SEAL_DY, 0], SETTLE) },
+          { scale: t([leave, leave + SETTLE_MS], [SEAL_BIG / SEAL, 1], SETTLE) },
+        ],
+      }
+    : null;
+  const titleMove = landing
+    ? {
+        opacity: t([reveal + 100, reveal + 360], [0, 1]),
+        transform: [
+          { translateY: t([reveal + 100, reveal + 360, leave, leave + SETTLE_MS], [TITLE_DY + 10, TITLE_DY, TITLE_DY, 0], SETTLE) },
+        ],
+      }
+    : null;
+  const lineMove = landing
+    ? {
+        opacity: t([leave + 260, leave + 560], [0, 1]),
+        transform: [{ translateY: t([leave + 260, leave + 560], [8, 0]) }],
+      }
+    : null;
+  const rise = (i: number) => {
+    if (!landing) return null;
+    const from = leave + 160 + i * 70;
+    return {
+      opacity: t([from, from + 400], [0, 1]),
+      transform: [{ translateY: t([from, from + 550], [16, 0], SETTLE) }],
+    };
+  };
+
+  const tone = view ? tones[view.tone] : tones.neutral;
   const openCheckout = () => {
-    const url = view.buy ? checkoutUrl(VERIFIER_URL, view.buy.record) : null;
+    const url = view?.buy ? checkoutUrl(VERIFIER_URL, view.buy.record) : null;
     setBuyProblem(false);
     if (!url) {
       setBuyProblem(true);
@@ -173,130 +299,189 @@ export function ResultScreen() {
     }
     Linking.openURL(url).catch(() => setBuyProblem(true));
   };
+  const askAbout = (record: string) =>
+    nav
+      .getParent<NavigationProp<RootTabParamList>>()
+      ?.navigate("Ask", { screen: "Chat", params: { assetTokenId: record }, initial: false });
+  const photo = view?.product?.image ? (mediaVariantUrl(view.product.image, "lg") ?? view.product.image) : undefined;
+  const basics = [view?.product?.brand, view?.product?.origin].filter(Boolean).join(" · ");
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {view.notice ? <Text style={styles.notice}>{view.notice}</Text> : null}
+      <ScrollView
+        contentContainerStyle={[styles.content, showFrame && { minHeight: windowHeight }]}
+        showsVerticalScrollIndicator={false}
+        scrollEnabled={stage === "done"}
+      >
+        {view ? (
+        <>
+        <Wash tone={view.tone} height={340} />
 
-        {/* The verdict */}
+        {/* The verdict: drawn above the checking frame while it lands. */}
         <View
-          style={[styles.verdict, { backgroundColor: tone.bg, borderColor: tone.fg }]}
+          style={styles.hero}
           accessible
           accessibilityRole="summary"
+          accessibilityLiveRegion="polite"
           accessibilityLabel={`${view.headline}. ${view.line}.`}
         >
-          <Ionicons name={tone.icon} size={32} color={tone.fg} />
-          <View style={styles.verdictText}>
-            <Text style={[styles.headline, { color: tone.fg }]}>{view.headline}</Text>
-            <Text style={styles.line}>{view.line}</Text>
-          </View>
+          <Animated.View style={sealMove}>
+            {/* Mounted when the wrap-up starts, so its entrance runs on the same clock. */}
+            {stage === "checking" ? (
+              <View style={styles.sealSpace} />
+            ) : (
+              <Seal tone={view.tone} glyph={view.glyph} play={!reducedMotion} delay={reveal} />
+            )}
+          </Animated.View>
+          <Animated.Text style={[styles.headline, { color: tone.text }, titleMove]}>{view.headline}</Animated.Text>
+          <Animated.Text style={[styles.line, lineMove]}>{view.line}.</Animated.Text>
+          {view.note ? (
+            <Animated.View style={[styles.noteRow, lineMove]}>
+              <Ionicons name="time-outline" size={15} color={colors.textMuted} />
+              <Text style={styles.note}>{view.note}</Text>
+            </Animated.View>
+          ) : null}
+          {view.notice ? (
+            <Animated.View style={[styles.notice, lineMove]}>
+              <Text style={styles.noticeText}>{view.notice}</Text>
+            </Animated.View>
+          ) : null}
         </View>
-        {view.note ? <Text style={styles.note}>{view.note}</Text> : null}
 
         {/* The product */}
         {view.product ? (
-          <View style={styles.productCard}>
-            <View style={styles.productThumbWrap}>
-              <AssetImage
-                uri={resultThumbUri(view.product.image ?? undefined)}
-                recyclingKey={outcome?.record ?? "product"}
-                style={styles.productThumb}
-                fallbackIconSize={28}
-              />
-            </View>
-            <View style={styles.productInfo}>
-              <Text style={styles.productName} numberOfLines={3}>
-                {view.product.name}
-              </Text>
-              {view.product.brand ? (
-                <Text style={styles.productBrand} numberOfLines={1}>
-                  {view.product.brand}
-                </Text>
-              ) : null}
-              {view.chips.length > 0 ? (
-                <View style={styles.chips}>
-                  {view.chips.map((chip) => (
-                    <View key={chip} style={styles.chip}>
-                      <Text style={styles.chipText}>{chip}</Text>
+          <Animated.View style={[styles.product, rise(0)]}>
+            {photo ? (
+              <View style={[styles.photoShadow, { shadowColor: toneRgba(view.tone, 1) }]}>
+                <View style={styles.photo}>
+                  <AssetImage uri={photo} recyclingKey={outcome?.record ?? "product"} style={styles.photoImage} fallbackIconSize={48} />
+                  {view.chips.length > 0 ? (
+                    <View style={styles.chipsOver}>
+                      <Chips labels={view.chips} />
                     </View>
-                  ))}
+                  ) : null}
                 </View>
-              ) : null}
-            </View>
-          </View>
+              </View>
+            ) : view.chips.length > 0 ? (
+              <Chips labels={view.chips} />
+            ) : null}
+            <Text style={styles.productName}>{view.product.name}</Text>
+            {basics ? <Text style={styles.basics}>{basics}</Text> : null}
+          </Animated.View>
         ) : null}
-        {view.productNote ? <Text style={styles.note}>{view.productNote}</Text> : null}
+        {view.productNote ? (
+          <Animated.View style={[styles.noteCard, rise(0)]}>
+            <Ionicons name="information-circle-outline" size={17} color={colors.textMuted} />
+            <Text style={styles.noteCardText}>{view.productNote}</Text>
+          </Animated.View>
+        ) : null}
 
-        {/* Price and Buy now: opens the web checkout */}
-        {view.buy ? (
-          <View style={styles.buyBlock}>
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              onPress={openCheckout}
-              activeOpacity={0.7}
-              accessibilityRole="link"
-              accessibilityHint={view.buy.hint}
-            >
-              <Text style={styles.primaryBtnText}>{view.buy.label}</Text>
-            </TouchableOpacity>
-            <Text style={styles.hint}>{buyProblem ? APP_COPY.buyCouldNotOpen : view.buy.hint}</Text>
-          </View>
+        {/* Buy now (opens the web checkout) and Ask about this item */}
+        {view.buy || view.ask ? (
+          <Animated.View style={[styles.actions, rise(1)]}>
+            {view.buy ? (
+              <>
+                <Button
+                  label={view.buy.label}
+                  onPress={openCheckout}
+                  accessibilityRole="link"
+                  accessibilityHint={view.buy.hint}
+                />
+                <Text style={styles.hint}>{buyProblem ? APP_COPY.buyCouldNotOpen : view.buy.hint}</Text>
+              </>
+            ) : null}
+            {view.ask ? (
+              <Button
+                label={view.ask.label}
+                kind="tint"
+                icon="sparkles"
+                onPress={() => askAbout(view.ask!.record)}
+              />
+            ) : null}
+          </Animated.View>
         ) : null}
 
         {/* What it means, what to do */}
         {view.sections.map((section, i) => (
-          <Section key={`${section.title ?? "s"}-${i}`} section={section} />
+          <Animated.View key={`${section.title ?? "s"}-${i}`} style={rise(2)}>
+            <Section section={section} />
+          </Animated.View>
         ))}
 
         {/* Technical details: closed until asked for */}
-        <View style={styles.drawer}>
-          <TouchableOpacity
-            style={styles.drawerHead}
-            onPress={() => setDetailsOpen((open) => !open)}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: detailsOpen }}
+        <Animated.View style={rise(3)}>
+          <Card>
+            <Pressable
+              style={({ pressed }) => [styles.drawerHead, pressed && styles.pressed]}
+              onPress={() => setDetailsOpen((open) => !open)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: detailsOpen }}
+            >
+              <Ionicons name="code-slash-outline" size={18} color={colors.textMuted} />
+              <Text style={styles.drawerTitle}>{view.technical.title}</Text>
+              <Ionicons name={detailsOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
+            </Pressable>
+            {detailsOpen
+              ? view.technical.rows.map((row) => (
+                  <View key={row.label} style={styles.drawerRow}>
+                    <Text style={styles.drawerLabel}>{row.label}</Text>
+                    <Text style={styles.drawerValue} selectable>
+                      {row.value}
+                    </Text>
+                  </View>
+                ))
+              : null}
+          </Card>
+        </Animated.View>
+
+        <Animated.View style={rise(3)}>
+          <Button
+            label={view.action}
+            kind={view.buy || view.ask ? "secondary" : "primary"}
+            onPress={() => nav.goBack()}
+          />
+          <Text style={styles.footer}>{view.footer}</Text>
+        </Animated.View>
+        </>
+        ) : null}
+
+        {/* The checking frame, replayed over the answer while it lands. */}
+        {showFrame ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.frameOver, { height: windowHeight }, frameStyle]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
           >
-            <Text style={styles.drawerTitle}>{view.technical.title}</Text>
-            <Ionicons
-              name={detailsOpen ? "chevron-up" : "chevron-down"}
-              size={18}
-              color={colors.textSecondary}
+            <CheckingFrame
+              steps={stepStates()}
+              slow={slow || retrying}
+              reducedMotion={reducedMotion}
+              headOpacity={view ? headOpacity : undefined}
+              style={styles.frameInner}
             />
-          </TouchableOpacity>
-          {detailsOpen
-            ? view.technical.rows.map((row) => (
-                <View key={row.label} style={styles.drawerRow}>
-                  <Text style={styles.drawerLabel}>{row.label}</Text>
-                  <Text style={styles.drawerValue} selectable>
-                    {row.value}
-                  </Text>
-                </View>
-              ))
-            : null}
-        </View>
-
-        <TouchableOpacity
-          style={view.buy ? styles.secondaryBtn : styles.primaryBtn}
-          onPress={() => nav.goBack()}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-        >
-          <Text style={view.buy ? styles.secondaryBtnText : styles.primaryBtnText}>
-            {view.action}
-          </Text>
-        </TouchableOpacity>
-
-        <Text style={styles.footer}>{view.footer}</Text>
+          </Animated.View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+function Chips({ labels }: { labels: string[] }) {
+  return (
+    <View style={styles.chips}>
+      {labels.map((label) => (
+        <View key={label} style={styles.chip}>
+          <Text style={styles.chipText}>{label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Section({ section }: { section: ViewSection }) {
   return (
-    <View style={styles.section}>
+    <Card innerStyle={styles.section}>
       {section.title ? (
         <Text style={styles.sectionTitle} accessibilityRole="header">
           {section.title}
@@ -304,122 +489,125 @@ function Section({ section }: { section: ViewSection }) {
       ) : null}
       {section.items.map((item, i) => (
         <View key={`${item.body}-${i}`} style={styles.sectionItem}>
-          {section.style === "steps" ? <Text style={styles.stepNumber}>{i + 1}.</Text> : null}
+          {section.style === "steps" ? (
+            <View style={styles.stepNumber}>
+              <Text style={styles.stepNumberText}>{i + 1}</Text>
+            </View>
+          ) : null}
           <View style={styles.sectionItemText}>
             {item.title ? <Text style={styles.itemTitle}>{item.title}</Text> : null}
             <Text style={styles.itemBody}>{item.body}</Text>
           </View>
         </View>
       ))}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: spacing.lg, gap: spacing.md },
-  checking: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl, gap: spacing.md },
-  checkingTitle: { color: colors.text, fontSize: fontSize.lg, fontWeight: "700", textAlign: "center" },
-  checkingLine: { color: colors.textSecondary, fontSize: fontSize.sm, textAlign: "center" },
-  steps: { alignSelf: "stretch", gap: spacing.sm, marginTop: spacing.md },
-  stepRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  stepText: { color: colors.text, fontSize: fontSize.sm },
-  notice: { color: colors.textSecondary, fontSize: fontSize.xs, fontWeight: "600" },
-  verdict: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
+  // No top padding on the container: the frame over it is measured from its
+  // very top edge, and the hero carries the space itself.
+  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
+  hero: { alignItems: "center", paddingTop: CONTENT_TOP + HERO_TOP, paddingHorizontal: 8, paddingBottom: 4, zIndex: 3, elevation: 3 },
+  sealSpace: { width: SEAL, height: SEAL },
+  headline: {
+    marginTop: 14,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+    textAlign: "center",
   },
-  verdictText: { flex: 1, gap: 2 },
-  headline: { fontSize: fontSize.lg, fontWeight: "700" },
-  line: { color: colors.text, fontSize: fontSize.sm },
-  note: { color: colors.textSecondary, fontSize: fontSize.sm },
-  productCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
+  line: { marginTop: 4, fontSize: 16, lineHeight: 24, color: colors.textSecondary, textAlign: "center", maxWidth: 340 },
+  noteRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 10, maxWidth: 340 },
+  note: { flexShrink: 1, fontSize: 14, lineHeight: 20, color: colors.textMuted },
+  notice: {
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
   },
-  productThumbWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceLight,
+  noticeText: { fontSize: 13, fontWeight: "600", color: colors.textSecondary, textAlign: "center" },
+  product: { alignItems: "center", gap: 6, marginTop: 4 },
+  photoShadow: {
+    alignSelf: "stretch",
+    borderRadius: 24,
+    backgroundColor: colors.bg,
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 22 },
+    elevation: 6,
+    marginBottom: 10,
+  },
+  photo: { borderRadius: 24, overflow: "hidden", aspectRatio: 1, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  photoImage: { width: "100%", height: "100%" },
+  chipsOver: { position: "absolute", top: 12, left: 12, right: 12 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, justifyContent: "center" },
+  chip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.94)",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipText: { fontSize: 13, fontWeight: "700", color: colors.textSecondary },
+  productName: {
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+    color: colors.text,
+    textAlign: "center",
+  },
+  basics: { fontSize: 15, lineHeight: 22, color: colors.textMuted, textAlign: "center" },
+  noteCard: {
+    flexDirection: "row",
+    gap: 8,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+  },
+  noteCardText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+  actions: { gap: 10 },
+  hint: { color: colors.textMuted, fontSize: 13, textAlign: "center", marginTop: -2 },
+  section: { padding: 16, gap: 10 },
+  sectionTitle: { color: colors.text, fontSize: 17, fontWeight: "700" },
+  sectionItem: { flexDirection: "row", gap: 10 },
+  sectionItemText: { flex: 1, gap: 2 },
+  stepNumber: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
+    marginTop: 1,
   },
-  productThumb: { width: "100%", height: "100%" },
-  productInfo: { flex: 1, gap: 2 },
-  productName: { color: colors.text, fontSize: fontSize.md, fontWeight: "700" },
-  productBrand: { color: colors.textSecondary, fontSize: fontSize.sm },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.xs },
-  chip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  chipText: { color: colors.textSecondary, fontSize: fontSize.xs, fontWeight: "600" },
-  buyBlock: { gap: spacing.xs },
-  hint: { color: colors.textMuted, fontSize: fontSize.xs, textAlign: "center" },
-  section: { gap: spacing.sm },
-  sectionTitle: { color: colors.text, fontSize: fontSize.md, fontWeight: "700" },
-  sectionItem: { flexDirection: "row", gap: spacing.sm },
-  sectionItemText: { flex: 1, gap: 2 },
-  stepNumber: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: "700", width: 20 },
-  itemTitle: { color: colors.text, fontSize: fontSize.sm, fontWeight: "600" },
-  itemBody: { color: colors.textSecondary, fontSize: fontSize.sm },
-  drawer: {
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-  },
-  drawerHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: 48,
-  },
-  drawerTitle: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: "600" },
+  stepNumberText: { fontSize: 13, fontWeight: "700", color: colors.text },
+  itemTitle: { color: colors.text, fontSize: 15, fontWeight: "700" },
+  itemBody: { color: colors.textSecondary, fontSize: 15, lineHeight: 22 },
+  drawerHead: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 16 },
+  pressed: { backgroundColor: colors.surface },
+  drawerTitle: { flex: 1, color: colors.textSecondary, fontSize: 15, fontWeight: "600" },
   drawerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
+    gap: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  drawerLabel: { color: colors.textSecondary, fontSize: fontSize.xs, flexShrink: 1 },
-  drawerValue: { color: colors.text, fontSize: fontSize.xs, flexShrink: 1, textAlign: "right" },
-  primaryBtn: {
-    backgroundColor: colors.primary,
-    minHeight: 48,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryBtnText: { color: colors.textInverse, fontSize: fontSize.md, fontWeight: "700" },
-  secondaryBtn: {
-    minHeight: 48,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  secondaryBtnText: { color: colors.text, fontSize: fontSize.md, fontWeight: "600" },
-  footer: { color: colors.textMuted, fontSize: fontSize.xs, textAlign: "center", marginTop: spacing.sm },
+  drawerLabel: { color: colors.textMuted, fontSize: 13, flexShrink: 1 },
+  drawerValue: { color: colors.text, fontSize: 13, flexShrink: 1, textAlign: "right", fontWeight: "600" },
+  footer: { color: colors.textMuted, fontSize: 13, lineHeight: 18, textAlign: "center", marginTop: 14 },
+  frameOver: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 2, elevation: 2, backgroundColor: colors.bg },
+  frameInner: { flex: 1 },
 });

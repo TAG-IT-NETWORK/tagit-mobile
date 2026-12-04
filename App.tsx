@@ -13,7 +13,7 @@ import { useTapLinks } from "./src/tap/useTapLinks";
 import { colors } from "./src/theme/colors";
 
 // Honor iOS "Larger Text" up to +40% without breaking fixed-height chrome.
-// Drop to 1.3 if the ScanButton ring overflows at the max setting on device.
+// Drop to 1.3 if the Tap ring and its headline overflow at the max setting on device.
 const DYNAMIC_TYPE_CAP = 1.4;
 const TextDefaults = (Text as unknown as { defaultProps?: Record<string, unknown> });
 TextDefaults.defaultProps = { ...TextDefaults.defaultProps, allowFontScaling: true, maxFontSizeMultiplier: DYNAMIC_TYPE_CAP };

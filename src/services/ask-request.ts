@@ -12,6 +12,22 @@ export interface AskTurn {
   content: string;
 }
 
+/**
+ * How many turns of a conversation go upstream with a question. The server
+ * refuses more than 40, so a long conversation must be cut, never sent whole.
+ */
+export const ASK_TURNS_SENT = 20;
+
+/**
+ * The newest turns of one conversation, starting at a question (the model
+ * expects a conversation to open with the user), with empty turns left out.
+ */
+export function recentTurns(messages: AskTurn[], max = ASK_TURNS_SENT): AskTurn[] {
+  const kept = messages.filter((m) => m.content.trim().length > 0).slice(-max);
+  const firstQuestion = kept.findIndex((m) => m.role === "user");
+  return firstQuestion === -1 ? [] : kept.slice(firstQuestion);
+}
+
 export function buildAskBody(messages: AskTurn[], tokenId?: string): string {
   const history = messages
     .filter((m) => m.content.trim().length > 0)

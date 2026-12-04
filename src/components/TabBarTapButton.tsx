@@ -6,8 +6,9 @@ import {
   StyleSheet,
   type GestureResponderEvent,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { TagGlyph } from "./design/TagGlyph";
 import { colors } from "../theme/colors";
+import { shadow } from "../theme/spacing";
 
 interface Props {
   onPress?: (e: GestureResponderEvent) => void;
@@ -15,9 +16,9 @@ interface Props {
 }
 
 /**
- * The prominent center "Tap" button — an elevated violet circle that floats
- * above the tab bar. Used as the Tap tab's custom tabBarButton. Springs down
- * on press for tactile feedback.
+ * The centre "Tap" button: the tag symbol on the brand's blue, floating
+ * above the tab bar with the main action's shadow (the web page's `action`).
+ * Springs down on press.
  */
 export function TabBarTapButton({ onPress, focused }: Props) {
   const scale = useRef(new Animated.Value(1)).current;
@@ -32,10 +33,11 @@ export function TabBarTapButton({ onPress, focused }: Props) {
           onPressIn={() => springTo(0.88)}
           onPressOut={() => springTo(1)}
           accessibilityRole="button"
-          accessibilityLabel="Tap to verify"
+          accessibilityLabel="Check a product"
+          accessibilityState={{ selected: focused }}
           style={[styles.button, focused && styles.buttonFocused]}
         >
-          <Ionicons name="scan" size={30} color={colors.textInverse} />
+          <TagGlyph size={34} color={colors.textInverse} strokeWidth={3.6} />
         </Pressable>
       </Animated.View>
     </View>
@@ -54,18 +56,14 @@ const styles = StyleSheet.create({
     width: SIZE,
     height: SIZE,
     borderRadius: SIZE / 2,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.brand,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 4,
     borderColor: colors.bg,
-    shadowColor: colors.accent,
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
+    ...shadow.action,
   },
   buttonFocused: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.brandStrong,
   },
 });

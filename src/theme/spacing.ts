@@ -26,3 +26,26 @@ export const fontSize = {
   xxl: 31, // large headings
   hero: 42, // hero/display numerals
 } as const;
+
+/**
+ * The web page's two shadows (tailwind.config.ts `card` and `action`), as
+ * native styles: iOS draws the shadow, Android its elevation.
+ */
+export const shadow = {
+  /** A card that sits just above the page. */
+  card: {
+    shadowColor: "#0B0F17",
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 2,
+  },
+  /** The main action: a shadow in its own colour under it. */
+  action: {
+    shadowColor: "#0B72D9",
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
+  },
+} as const;

@@ -3,9 +3,11 @@
 exports[`the result screen, state by state checkFailed 1`] = `
 {
   "action": "Check another product",
+  "ask": null,
   "buy": null,
   "chips": [],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "cross",
   "headline": "We couldn't verify this tag",
   "line": "It didn't pass our check, so we can't confirm this product is authentic",
   "note": null,
@@ -68,9 +70,11 @@ exports[`the result screen, state by state checkFailed 1`] = `
 exports[`the result screen, state by state linkIncomplete 1`] = `
 {
   "action": "Check another product",
+  "ask": null,
   "buy": null,
   "chips": [],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "alert",
   "headline": "This link is incomplete",
   "line": "Tap the tag again to get a fresh link",
   "note": null,
@@ -115,9 +119,11 @@ exports[`the result screen, state by state linkIncomplete 1`] = `
 exports[`the result screen, state by state linkUsed 1`] = `
 {
   "action": "Check another product",
+  "ask": null,
   "buy": null,
   "chips": [],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "clock",
   "headline": "This check has expired",
   "line": "Each tap makes a one-time link, and this one was already used",
   "note": null,
@@ -184,6 +190,10 @@ exports[`the result screen, state by state linkUsed 1`] = `
 exports[`the result screen, state by state newForSale 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "63",
+  },
   "buy": {
     "hint": "Opens the secure checkout in your browser.",
     "label": "Buy now · $49.50",
@@ -194,6 +204,7 @@ exports[`the result screen, state by state newForSale 1`] = `
     "For sale",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "check",
   "headline": "Authentic",
   "line": "Checked just now with the brand's record",
   "note": null,
@@ -249,11 +260,16 @@ exports[`the result screen, state by state newForSale 1`] = `
 exports[`the result screen, state by state newNotForSale 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "63",
+  },
   "buy": null,
   "chips": [
     "New",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "check",
   "headline": "Authentic",
   "line": "Checked just now with the brand's record",
   "note": null,
@@ -309,9 +325,11 @@ exports[`the result screen, state by state newNotForSale 1`] = `
 exports[`the result screen, state by state noProduct 1`] = `
 {
   "action": "Check another product",
+  "ask": null,
   "buy": null,
   "chips": [],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "info",
   "headline": "Tag not linked to a product",
   "line": "This is a real TAG IT tag, but no product is registered to it yet",
   "note": null,
@@ -354,11 +372,16 @@ exports[`the result screen, state by state noProduct 1`] = `
 exports[`the result screen, state by state notReleased 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "63",
+  },
   "buy": null,
   "chips": [
     "Not released yet",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "clock",
   "headline": "Not released for sale yet",
   "line": "The tag is real, but the brand has not released this item",
   "note": null,
@@ -414,9 +437,11 @@ exports[`the result screen, state by state notReleased 1`] = `
 exports[`the result screen, state by state ourSide 1`] = `
 {
   "action": "Check another product",
+  "ask": null,
   "buy": null,
   "chips": [],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "alert",
   "headline": "We couldn't finish the check",
   "line": "Something went wrong on our side. Your product may be fine",
   "note": null,
@@ -461,11 +486,16 @@ exports[`the result screen, state by state ourSide 1`] = `
 exports[`the result screen, state by state owned 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "63",
+  },
   "buy": null,
   "chips": [
     "Owned",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "check",
   "headline": "Authentic",
   "line": "This item has a registered owner",
   "note": null,
@@ -521,9 +551,11 @@ exports[`the result screen, state by state owned 1`] = `
 exports[`the result screen, state by state privateItem 1`] = `
 {
   "action": "Check another product",
+  "ask": null,
   "buy": null,
   "chips": [],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "check",
   "headline": "Authentic",
   "line": "The owner keeps this item's details private",
   "note": null,
@@ -563,11 +595,16 @@ exports[`the result screen, state by state privateItem 1`] = `
 exports[`the result screen, state by state reported 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "63",
+  },
   "buy": null,
   "chips": [
     "Reported",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "alert",
   "headline": "Reported lost or stolen",
   "line": "Please don't buy this item",
   "note": null,
@@ -651,11 +688,16 @@ exports[`the result screen, state by state reported 1`] = `
 exports[`the result screen, state by state retired 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "63",
+  },
   "buy": null,
   "chips": [
     "Retired",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "info",
   "headline": "Retired",
   "line": "This item was recycled and its record is closed",
   "note": null,
@@ -711,6 +753,10 @@ exports[`the result screen, state by state retired 1`] = `
 exports[`when no tag was checked (the record) a new listed item 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "64",
+  },
   "buy": {
     "hint": "Opens the secure checkout in your browser.",
     "label": "Buy now · $299.00",
@@ -721,6 +767,7 @@ exports[`when no tag was checked (the record) a new listed item 1`] = `
     "For sale",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "info",
   "headline": "Registered product",
   "line": "This is the brand's record for this item. To check the product in your hand, tap its tag",
   "note": null,
@@ -757,11 +804,16 @@ exports[`when no tag was checked (the record) a new listed item 1`] = `
 exports[`when no tag was checked (the record) a reported item 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "64",
+  },
   "buy": null,
   "chips": [
     "Reported",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "alert",
   "headline": "Reported lost or stolen",
   "line": "Please don't buy this item",
   "note": null,
@@ -827,11 +879,16 @@ exports[`when no tag was checked (the record) a reported item 1`] = `
 exports[`when no tag was checked (the record) a retired item 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "64",
+  },
   "buy": null,
   "chips": [
     "Retired",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "info",
   "headline": "Retired",
   "line": "This item was recycled and its record is closed",
   "note": null,
@@ -868,11 +925,16 @@ exports[`when no tag was checked (the record) a retired item 1`] = `
 exports[`when no tag was checked (the record) an owned item 1`] = `
 {
   "action": "Check another product",
+  "ask": {
+    "label": "Ask about this item",
+    "record": "64",
+  },
   "buy": null,
   "chips": [
     "Owned",
   ],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "info",
   "headline": "Registered product",
   "line": "This is the brand's record for this item. To check the product in your hand, tap its tag",
   "note": null,
@@ -909,9 +971,11 @@ exports[`when no tag was checked (the record) an owned item 1`] = `
 exports[`when no tag was checked (the record) no record, and a record that did not load 1`] = `
 {
   "action": "Check another product",
+  "ask": null,
   "buy": null,
   "chips": [],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "info",
   "headline": "No record with this number",
   "line": "No product is registered under this number",
   "note": null,
@@ -935,9 +999,11 @@ exports[`when no tag was checked (the record) no record, and a record that did n
 exports[`when no tag was checked (the record) no record, and a record that did not load 2`] = `
 {
   "action": "Check another product",
+  "ask": null,
   "buy": null,
   "chips": [],
   "footer": "Pilot version. Records are kept on a public test network, and the system has not completed an external security audit.",
+  "glyph": "alert",
   "headline": "We couldn't load this record",
   "line": "Something went wrong on our side. Please try again",
   "note": null,

@@ -1,32 +1,35 @@
 /**
- * Ask (AI chat) store — Zustand, persisted to AsyncStorage.
+ * Ask (AI chat) store — Zustand, persisted to AsyncStorage. One conversation
+ * per item (see ./threads): a question about one item never carries another
+ * item's answers with it.
  *
- * Streaming is treated as an enhancement: tokens append to the last assistant
- * message via appendToLast(); a non-streamed reply can just setLast() the full
- * text. The store never depends on streaming working (see useAsk in Phase 6).
+ * Streaming is treated as an enhancement: pieces of the answer are added to
+ * the last assistant message of the conversation that asked.
  */
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  threadsFromLegacy,
+  withChunk,
+  withLastFailed,
+  withMessage,
+  withoutThread,
+  type ChatMessage,
+  type Threads,
+} from "./threads";
 
-export type ChatRole = "user" | "assistant";
-
-export interface ChatMessage {
-  id: string;
-  role: ChatRole;
-  content: string;
-  /** Token id this conversation is grounded on, if asset-scoped. */
-  assetTokenId?: string;
-  createdAt: number;
-}
+export type { ChatMessage, ChatRole } from "./threads";
 
 interface ChatState {
-  messages: ChatMessage[];
-  streaming: boolean;
-  addMessage: (m: Omit<ChatMessage, "id" | "createdAt"> & { id?: string }) => string;
-  appendToLast: (chunk: string) => void;
-  setStreaming: (v: boolean) => void;
-  clear: () => void;
+  threads: Threads;
+  /** The conversation an answer is streaming into, if any. */
+  streamingKey: string | null;
+  addMessage: (key: string, m: Omit<ChatMessage, "id" | "createdAt"> & { id?: string }) => string;
+  appendToLast: (key: string, chunk: string) => void;
+  failLast: (key: string) => void;
+  setStreaming: (key: string | null) => void;
+  clearThread: (key: string) => void;
 }
 
 function makeId(): string {
@@ -36,35 +39,35 @@ function makeId(): string {
 export const useChatStore = create<ChatState>()(
   persist(
     (set) => ({
-      messages: [],
-      streaming: false,
+      threads: {},
+      streamingKey: null,
 
-      addMessage: (m) => {
+      addMessage: (key, m) => {
         const id = m.id ?? makeId();
-        set((s) => ({
-          messages: [...s.messages, { ...m, id, createdAt: Date.now() }],
-        }));
+        set((s) => ({ threads: withMessage(s.threads, key, { ...m, id, createdAt: Date.now() }) }));
         return id;
       },
 
-      appendToLast: (chunk) =>
-        set((s) => {
-          if (s.messages.length === 0) return s;
-          const messages = s.messages.slice();
-          const last = messages[messages.length - 1];
-          messages[messages.length - 1] = { ...last, content: last.content + chunk };
-          return { messages };
-        }),
+      appendToLast: (key, chunk) => set((s) => ({ threads: withChunk(s.threads, key, chunk) })),
 
-      setStreaming: (streaming) => set({ streaming }),
+      failLast: (key) => set((s) => ({ threads: withLastFailed(s.threads, key) })),
 
-      clear: () => set({ messages: [] }),
+      setStreaming: (streamingKey) => set({ streamingKey }),
+
+      clearThread: (key) => set((s) => ({ threads: withoutThread(s.threads, key) })),
     }),
     {
       name: "tagit-chat",
       storage: createJSONStorage(() => AsyncStorage),
-      // Don't persist transient streaming flag.
-      partialize: (s) => ({ messages: s.messages }),
+      version: 1,
+      // Version 0 kept one list for every item; split it by item.
+      migrate: (persisted, version) => {
+        const old = (persisted ?? {}) as { messages?: unknown; threads?: Threads };
+        if (version < 1) return { threads: threadsFromLegacy(old.messages) };
+        return { threads: old.threads ?? {} };
+      },
+      // The streaming flag is never saved.
+      partialize: (s) => ({ threads: s.threads }),
     },
   ),
 );
