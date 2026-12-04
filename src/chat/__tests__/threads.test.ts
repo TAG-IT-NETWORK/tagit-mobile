@@ -111,3 +111,30 @@ describe("an answer that did not arrive", () => {
     expect(withLastFailed(t, "general")).toBe(t);
   });
 });
+
+describe("an answer stopped before any text", () => {
+  it("is left out with its question, so two questions never go up in a row", () => {
+    let t = withMessage({}, "item:7", msg("1", "user", "Q1"));
+    t = withMessage(t, "item:7", msg("2", "assistant", ""));
+    t = withMessage(t, "item:7", msg("3", "user", "Q2"));
+    expect(upstreamTurns(t["item:7"]!)).toEqual([{ role: "user", content: "Q2" }]);
+  });
+
+  it("a part answer that was stopped still goes up", () => {
+    let t = withMessage({}, "item:7", msg("1", "user", "Q1"));
+    t = withMessage(t, "item:7", msg("2", "assistant", "It was made"));
+    t = withMessage(t, "item:7", msg("3", "user", "Q2"));
+    expect(upstreamTurns(t["item:7"]!)).toHaveLength(3);
+  });
+});
+
+describe("an error saved by an earlier build", () => {
+  it("is marked as failed when the old list is split", () => {
+    const t = threadsFromLegacy([
+      msg("1", "user", "Q", "9"),
+      msg("2", "assistant", "⚠️ Too many questions right now", "9"),
+    ]);
+    expect(t["item:9"]![1]!.failed).toBe(true);
+    expect(upstreamTurns(t["item:9"]!)).toEqual([]);
+  });
+});

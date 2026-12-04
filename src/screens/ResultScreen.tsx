@@ -94,6 +94,9 @@ export function ResultScreen() {
   const runNumber = useRef(0);
   const mounted = useRef(true);
   const startedAtRef = useRef(Date.now());
+  // The check the outcome on screen answers. In the render where a new check
+  // arrives, `outcome` still holds the last check's answer for a moment.
+  const outcomeFor = useRef<unknown>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -134,6 +137,7 @@ export function ResultScreen() {
       // back, on screen and in the history, until its record has answered.
       const record = listingNeededFor(first);
       setDetailsPending(record !== null);
+      outcomeFor.current = check;
       setOutcome(first);
 
       // The history line is written on the side: the result never waits for
@@ -196,7 +200,9 @@ export function ResultScreen() {
   }, [check, clock]);
 
   useEffect(() => {
-    if (!outcome || landedFor.current === check) return;
+    // Only this check's own answer lands it: never the last check's answer,
+    // which is still in `outcome` in the render where a new check arrives.
+    if (!outcome || outcomeFor.current !== check || landedFor.current === check) return;
     landedFor.current = check;
     const done = stepsDoneFor(outcome);
     const feel = isAuthentic(outcome)

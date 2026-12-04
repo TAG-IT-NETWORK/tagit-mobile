@@ -62,16 +62,17 @@ export function withLastFailed(threads: Threads, key: string): Threads {
 
 /**
  * The turns that go upstream with the next question: a question whose answer
- * failed is left out together with that failed answer, so an error text is
- * never sent to the model as if it had said it.
+ * failed, or never came (stopped before any text), is left out together with
+ * that answer. An error text is never sent to the model as if it had said it,
+ * and two questions never go up in a row.
  */
 export function upstreamTurns(messages: ChatMessage[]): Array<{ role: ChatRole; content: string }> {
   const out: Array<{ role: ChatRole; content: string }> = [];
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i]!;
     const next = messages[i + 1];
-    if (m.failed) continue;
-    if (m.role === "user" && next?.role === "assistant" && next.failed) continue;
+    if (m.role === "assistant" && (m.failed || m.content.length === 0)) continue;
+    if (m.role === "user" && next?.role === "assistant" && (next.failed || next.content.length === 0)) continue;
     out.push({ role: m.role, content: m.content });
   }
   return out;
@@ -94,7 +95,9 @@ export function threadsFromLegacy(messages: unknown): Threads {
   let threads: Threads = {};
   for (const m of messages) {
     if (!isMessage(m)) continue;
-    threads = withMessage(threads, threadKey(m.assetTokenId), m);
+    // Earlier builds wrote an error into the answer, marked with ⚠️.
+    const failed = m.role === "assistant" && m.content.startsWith("⚠️");
+    threads = withMessage(threads, threadKey(m.assetTokenId), failed ? { ...m, failed: true } : m);
   }
   return threads;
 }
