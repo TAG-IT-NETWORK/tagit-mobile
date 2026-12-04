@@ -20,3 +20,21 @@ export function photoBoxRatio(width: number | undefined, height: number | undefi
   }
   return Math.min(PHOTO_RATIO_MAX, Math.max(PHOTO_RATIO_MIN, width / height));
 }
+
+/** Box shapes of photos already seen, so a photo shown again does not jump. */
+const known = new Map<string, number>();
+const KNOWN_MAX = 200;
+
+/** Remember a loaded photo's box shape; returns it. */
+export function rememberPhotoRatio(uri: string, width: number, height: number): number {
+  const ratio = photoBoxRatio(width, height);
+  known.delete(uri);
+  known.set(uri, ratio);
+  if (known.size > KNOWN_MAX) known.delete(known.keys().next().value as string);
+  return ratio;
+}
+
+/** The box shape of a photo seen before, or square. */
+export function knownPhotoRatio(uri: string | undefined): number {
+  return (uri !== undefined && known.get(uri)) || 1;
+}

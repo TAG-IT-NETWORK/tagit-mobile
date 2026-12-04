@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import { useAssetDetail } from "../vault/useVault";
 import { useOnChainOwner } from "../vault/useOnChainOwner";
 import { detailImageUri } from "../vault/display";
 import { AssetImage } from "../components/AssetImage";
-import { photoBoxRatio } from "../vault/photoRatio";
+import { usePhotoRatio } from "../hooks/usePhotoRatio";
 import { useWallet } from "../wallet/useWallet";
 import { ProvenanceTimeline } from "../components/ProvenanceTimeline";
 import { OwnerActionsPanel } from "../components/OwnerActionsPanel";
@@ -31,7 +31,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
   const { tokenId, refresh } = route.params;
   const { asset, loading, error } = useAssetDetail(tokenId, refresh);
   // The photo's box takes the photo's own shape, so it is never cropped.
-  const [photoSize, setPhotoSize] = useState<{ uri: string; w: number; h: number } | null>(null);
+  const [heroRatio, onHeroSize] = usePhotoRatio(asset ? detailImageUri(asset) : undefined);
   const { activeAddress } = useWallet();
   // Ownership gates read the chain: the API renders the owner truncated on
   // its public tier ("0x3Ed1…F113"), which can never equal a wallet address.
@@ -79,7 +79,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
       <View
         style={[
           styles.hero,
-          { aspectRatio: photoSize && photoSize.uri === heroUri ? photoBoxRatio(photoSize.w, photoSize.h) : 1 },
+          { aspectRatio: heroRatio },
         ]}
       >
         <AssetImage
@@ -88,7 +88,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
           recyclingKey={asset.tokenId}
           style={styles.image}
           fallbackIconSize={64}
-          onSize={(w, h) => heroUri && setPhotoSize({ uri: heroUri, w, h })}
+          onSize={onHeroSize}
         />
       </View>
 

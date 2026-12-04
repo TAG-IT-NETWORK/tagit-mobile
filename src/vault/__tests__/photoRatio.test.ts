@@ -19,3 +19,13 @@ describe("photoBoxRatio", () => {
     expect(photoBoxRatio(500, 1500)).toBe(PHOTO_RATIO_MIN);
   });
 });
+
+describe("photos seen before", () => {
+  it("keep their shape, so showing one again does not jump", () => {
+    const { knownPhotoRatio, rememberPhotoRatio } = require("../photoRatio") as typeof import("../photoRatio");
+    expect(knownPhotoRatio("https://media.example/a.webp")).toBe(1);
+    expect(rememberPhotoRatio("https://media.example/a.webp", 1600, 800)).toBe(PHOTO_RATIO_MAX);
+    expect(knownPhotoRatio("https://media.example/a.webp")).toBe(PHOTO_RATIO_MAX);
+    expect(knownPhotoRatio(undefined)).toBe(1);
+  });
+});
