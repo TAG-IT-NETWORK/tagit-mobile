@@ -38,7 +38,7 @@
     "react-native-sse": "^1.2.1",
     "react-native-svg": "15.8.0",
     "viem": "2.51.3",
-    "zustand": "^5.0.13"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
