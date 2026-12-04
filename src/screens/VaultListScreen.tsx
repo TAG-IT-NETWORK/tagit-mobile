@@ -192,6 +192,7 @@ export function VaultListScreen({ navigation }: Props) {
         data={filtered}
         keyExtractor={(a) => a.tokenId}
         numColumns={2}
+        style={styles.listView}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -244,7 +245,11 @@ const styles = StyleSheet.create({
     color: colors.text,
     paddingVertical: spacing.sm + 2,
   },
-  chipsRow: { flexGrow: 0, marginTop: spacing.sm },
+  // Never squeezed: a ScrollView may shrink by default, and a long list below
+  // took a few pixels off this row, cutting off the bottom of its buttons.
+  chipsRow: { flexGrow: 0, flexShrink: 0, marginTop: spacing.sm },
+  // The list takes the space that is left, instead of claiming its full height.
+  listView: { flex: 1 },
   chipsContent: { paddingHorizontal: spacing.sm + spacing.xs, gap: spacing.sm },
   chip: {
     paddingHorizontal: spacing.md,
