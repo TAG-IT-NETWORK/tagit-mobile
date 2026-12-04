@@ -17,6 +17,7 @@ import type { RouteProp } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { AssetImage } from "../components/AssetImage";
+import { usePhotoRatio } from "../hooks/usePhotoRatio";
 import { Button } from "../components/design/Button";
 import { Card } from "../components/design/Card";
 import { CheckingFrame, FRAME_TOP, RING_SIZE, type StepState } from "../components/design/CheckingFrame";
@@ -304,6 +305,8 @@ export function ResultScreen() {
       .getParent<NavigationProp<RootTabParamList>>()
       ?.navigate("Ask", { screen: "Chat", params: { assetTokenId: record }, initial: false });
   const photo = view?.product?.image ? (mediaVariantUrl(view.product.image, "lg") ?? view.product.image) : undefined;
+  // The photo's box takes the photo's own shape, so it is never cropped.
+  const [photoRatio, onPhotoSize] = usePhotoRatio(photo);
   const basics = [view?.product?.brand, view?.product?.origin].filter(Boolean).join(" · ");
 
   return (
@@ -353,8 +356,14 @@ export function ResultScreen() {
           <Animated.View style={[styles.product, rise(0)]}>
             {photo ? (
               <View style={[styles.photoShadow, { shadowColor: toneRgba(view.tone, 1) }]}>
-                <View style={styles.photo}>
-                  <AssetImage uri={photo} recyclingKey={outcome?.record ?? "product"} style={styles.photoImage} fallbackIconSize={48} />
+                <View style={[styles.photo, { aspectRatio: photoRatio }]}>
+                  <AssetImage
+                    uri={photo}
+                    recyclingKey={outcome?.record ?? "product"}
+                    style={styles.photoImage}
+                    fallbackIconSize={48}
+                    onSize={onPhotoSize}
+                  />
                   {view.chips.length > 0 ? (
                     <View style={styles.chipsOver}>
                       <Chips labels={view.chips} />
