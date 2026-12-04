@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import type { NavigationProp } from "@react-navigation/native";
 import { useAssetDetail } from "../vault/useVault";
 import { useOnChainOwner } from "../vault/useOnChainOwner";
 import { detailImageUri } from "../vault/display";
@@ -21,7 +22,7 @@ import { STATE_CLAIMED } from "../wallet/transfer";
 import { shortenAddress, shortenHash } from "../config/constants";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
-import type { VaultStackParamList } from "../navigation/types";
+import type { RootTabParamList, VaultStackParamList } from "../navigation/types";
 
 type Props = NativeStackScreenProps<VaultStackParamList, "AssetDetail">;
 
@@ -44,12 +45,12 @@ export function VaultDetailScreen({ route, navigation }: Props) {
     stateCode === STATE_CLAIMED &&
     owner.toLowerCase() === activeAddress.toLowerCase();
 
-  // Jump to the Ask tab, grounded on this asset (cross-navigator hop).
+  // Jump to the Ask tab, grounded on this item. `initial: false` keeps the
+  // Ask tab's own first screen under the chat, so Back leads there.
   const askAboutThis = () => {
-    const parent = navigation.getParent() as unknown as
-      | { navigate: (name: string, params?: object) => void }
-      | undefined;
-    parent?.navigate("Ask", { screen: "Chat", params: { assetTokenId: tokenId } });
+    navigation
+      .getParent<NavigationProp<RootTabParamList>>()
+      ?.navigate("Ask", { screen: "Chat", params: { assetTokenId: tokenId }, initial: false });
   };
 
   if (loading) {
@@ -95,7 +96,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
         style={({ pressed }) => [styles.askBtn, pressed && { opacity: 0.85 }]}
       >
         <Ionicons name="sparkles" size={18} color={colors.textInverse} />
-        <Text style={styles.askText}>Ask about this asset</Text>
+        <Text style={styles.askText}>Ask about this item</Text>
       </Pressable>
 
       {canTransfer ? (

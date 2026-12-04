@@ -23,16 +23,19 @@ export const STATE_DISPLAY_NAMES: Record<string, string> = {
   UNKNOWN: "Unknown",
 };
 
-/** Colors per lifecycle state (tuned for WHITE badges, WCAG AA on tint) */
+/**
+ * Colors per lifecycle state, from the shopper page's palette (see
+ * src/theme/colors.ts): text colours that pass AA on white and on their tint.
+ */
 export const STATE_COLORS: Record<string, string> = {
-  NONE: "#52525B",      // gray
-  MINTED: "#6D28D9",    // violet (brand accent)
-  BOUND: "#1D4ED8",     // blue
-  ACTIVATED: "#065F46", // emerald
-  CLAIMED: "#92400E",   // amber
-  FLAGGED: "#B91C1C",   // red
-  RECYCLED: "#52525B",  // gray
-  UNKNOWN: "#52525B",
+  NONE: "#4A5363",      // muted
+  MINTED: "#0B63BE",    // brand blue (link)
+  BOUND: "#0A5FB5",     // brand blue, stronger
+  ACTIVATED: "#0B7A45", // ok green
+  CLAIMED: "#2F3745",   // body ink: owned is neutral, as on the web
+  FLAGGED: "#A3231B",   // bad red
+  RECYCLED: "#4A5363",  // muted
+  UNKNOWN: "#4A5363",
 };
 
 /** Shorten an address for display: 0x1234...abcd */

@@ -1,6 +1,6 @@
 import { RECORD_STATES, TAP_STATES, WEB_COPY, type TapStateKey } from "../copy";
 import { bareTap, outcomeFromRecord, outcomeFromShopperServer, withListing, type TapOutcome } from "../outcome";
-import { checkingView, resultView } from "../view";
+import { checkingView, resultView, stepsDoneFor } from "../view";
 
 const item = (stateCode: number, over: Record<string, unknown> = {}) => ({
   verified: stateCode === 3 || stateCode === 4,
@@ -223,5 +223,40 @@ describe("the checking state", () => {
 
   it("says it is still checking during the second try", () => {
     expect(checkingView(true).line).toBe("Still checking. This can take a few seconds.");
+  });
+});
+
+describe("Ask about this item", () => {
+  it("is offered where the product is shown, with its record number", () => {
+    expect(resultView(tapped(4)).ask).toEqual({ label: "Ask about this item", record: "63" });
+  });
+
+  it("is never offered for a private item, or before its privacy is known", () => {
+    expect(resultView(ALL_TAP.privateItem).ask).toBeNull();
+    expect(resultView(tapped(4), { detailsPending: true }).ask).toBeNull();
+  });
+
+  it("is never offered when the check gave no item", () => {
+    for (const key of ["checkFailed", "linkUsed", "noProduct", "ourSide", "linkIncomplete"] as const) {
+      expect(resultView(ALL_TAP[key]).ask).toBeNull();
+    }
+  });
+});
+
+describe("the checking frame's wrap-up", () => {
+  it("ticks all three steps only when the tag passed and led to a record", () => {
+    for (const key of ["newForSale", "newNotForSale", "owned", "privateItem", "notReleased", "reported", "retired"] as const) {
+      expect(stepsDoneFor(ALL_TAP[key])).toBe(3);
+    }
+  });
+
+  it("ticks only 'Reading the tag' when the check went no further", () => {
+    for (const key of ["checkFailed", "linkUsed", "noProduct", "ourSide", "linkIncomplete"] as const) {
+      expect(stepsDoneFor(ALL_TAP[key])).toBe(1);
+    }
+  });
+
+  it("ticks nothing for a look-up by number: no tag was read", () => {
+    expect(stepsDoneFor(outcomeFromRecord(200, { tokenId: "63", stateCode: 3 }))).toBe(0);
   });
 });

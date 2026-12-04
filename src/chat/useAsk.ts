@@ -1,55 +1,78 @@
 /**
- * useAsk — drives a grounded chat turn: append the user message, open a
- * streaming assistant reply, and append deltas into the store. Streaming is an
- * enhancement; on error the assistant bubble shows the error text.
+ * useAsk — one conversation about one item (or the general one): append the
+ * question, open a streaming answer, and add its pieces as they arrive. On an
+ * error the answer bubble shows the error text.
+ *
+ * Only this conversation's recent turns go upstream, with the item's record
+ * number; the server loads the item's facts itself (META-T28).
  */
 import { useCallback, useRef, useEffect } from "react";
 import { useChatStore } from "./store";
+import { recordOfThread, threadKey, upstreamTurns, type ChatMessage } from "./threads";
 import { streamAsk } from "../services/ask";
+import { recentTurns } from "../services/ask-request";
+
+const NO_MESSAGES: ChatMessage[] = [];
 
 export function useAsk(assetTokenId?: string) {
-  const messages = useChatStore((s) => s.messages);
-  const streaming = useChatStore((s) => s.streaming);
+  const key = threadKey(assetTokenId);
+  const messages = useChatStore((s) => s.threads[key] ?? NO_MESSAGES);
+  const streaming = useChatStore((s) => s.streamingKey === key);
+  const busyElsewhere = useChatStore((s) => s.streamingKey !== null && s.streamingKey !== key);
   const closeRef = useRef<(() => void) | null>(null);
 
   const send = useCallback(
     (text: string) => {
       const trimmed = text.trim();
-      if (!trimmed) return;
+      if (!trimmed || useChatStore.getState().streamingKey !== null) return;
       const store = useChatStore.getState();
+      const record = recordOfThread(key) ?? undefined;
 
-      store.addMessage({ role: "user", content: trimmed, assetTokenId });
-      // History sent upstream = everything so far (user + prior assistant turns).
-      const history = useChatStore
-        .getState()
-        .messages.map((m) => ({ role: m.role, content: m.content }));
+      store.addMessage(key, { role: "user", content: trimmed, assetTokenId: record });
+      const history = recentTurns(upstreamTurns(useChatStore.getState().threads[key] ?? []));
 
-      store.addMessage({ role: "assistant", content: "", assetTokenId });
-      store.setStreaming(true);
+      store.addMessage(key, { role: "assistant", content: "", assetTokenId: record });
+      store.setStreaming(key);
 
-      closeRef.current = streamAsk(history, assetTokenId, {
-        onDelta: (chunk) => useChatStore.getState().appendToLast(chunk),
-        onDone: () => useChatStore.getState().setStreaming(false),
+      closeRef.current = streamAsk(history, record, {
+        onDelta: (chunk) => useChatStore.getState().appendToLast(key, chunk),
+        onDone: () => useChatStore.getState().setStreaming(null),
         onError: (message) => {
           const s = useChatStore.getState();
-          // Show the error whether or not partial text already streamed: append on
-          // a new line if there's content, otherwise replace the empty bubble.
-          const hasText = !!s.messages[s.messages.length - 1]?.content;
-          s.appendToLast(hasText ? `\n\n⚠️ ${message}` : `⚠️ ${message}`);
-          s.setStreaming(false);
+          const list = s.threads[key] ?? [];
+          // Show the error whether or not part of the answer already arrived.
+          const hasText = !!list[list.length - 1]?.content;
+          s.appendToLast(key, hasText ? `\n\n${message}` : message);
+          s.failLast(key);
+          s.setStreaming(null);
         },
       });
     },
-    [assetTokenId],
+    [key],
   );
 
   const stop = useCallback(() => {
     closeRef.current?.();
-    useChatStore.getState().setStreaming(false);
-  }, []);
+    closeRef.current = null;
+    if (useChatStore.getState().streamingKey === key) useChatStore.getState().setStreaming(null);
+  }, [key]);
 
-  // Abort any in-flight stream on unmount.
-  useEffect(() => () => closeRef.current?.(), []);
+  const clear = useCallback(() => {
+    stop();
+    useChatStore.getState().clearThread(key);
+  }, [key, stop]);
 
-  return { messages, streaming, send, stop, clear: useChatStore.getState().clear };
+  // Leaving the conversation stops its answer.
+  useEffect(
+    () => () => {
+      if (closeRef.current) {
+        closeRef.current();
+        closeRef.current = null;
+        if (useChatStore.getState().streamingKey === key) useChatStore.getState().setStreaming(null);
+      }
+    },
+    [key],
+  );
+
+  return { messages, streaming, busyElsewhere, send, stop, clear };
 }

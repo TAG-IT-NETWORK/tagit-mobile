@@ -29,8 +29,15 @@ export type VaultStackParamList = {
   OwnerAction: { tokenId: string; assetName?: string; action: import("../owner-actions/message").OwnerActionKind };
 };
 
-/** Ask tab stack. Optionally grounded on a specific asset. */
+/**
+ * Ask tab stack. AskHome offers the items to ask about (just checked, owned,
+ * or a general question); Chat is one conversation, about one item when
+ * `assetTokenId` is set. Other tabs open Chat directly with
+ * `navigate("Ask", { screen: "Chat", params, initial: false })`, so Back
+ * still lands on AskHome.
+ */
 export type AskStackParamList = {
+  AskHome: undefined;
   Chat: { assetTokenId?: string } | undefined;
 };
 
@@ -52,6 +59,6 @@ export type RootTabParamList = {
   /** A tap link that opened the app lands on the Tap tab's Result screen (TAP-T12). */
   Tap: NavigatorScreenParams<RootStackParamList> | undefined;
   Agents: undefined;
-  Ask: undefined;
+  Ask: NavigatorScreenParams<AskStackParamList> | undefined;
   Profile: undefined;
 };

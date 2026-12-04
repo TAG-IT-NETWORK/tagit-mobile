@@ -314,4 +314,17 @@ export const APP_COPY = {
   noTagChecked: "No tag was checked. This is what the brand's record says.",
   recordNumber: (record: string) => `Record ${record}`,
   screenTitle: "Product check",
+  /** Under a result whose product is shown: opens Ask on this item. */
+  askButton: "Ask about this item",
+  // ── The Tap tab's first screen ──
+  homeLabel: "Product check",
+  homeTitle: "Check a product",
+  homeLine: "Hold the top of your phone near the tag. The answer takes a second.",
+  homeLineReading: "Hold the top of your phone on the tag…",
+  homeStart: "Start a check",
+  homeCancel: "Cancel",
+  homeNoReader: "This phone can't read tags.",
+  recentTitle: "Recent checks",
+  recentAll: "See all",
+  recentEmpty: "Your checks will show here.",
 } as const;

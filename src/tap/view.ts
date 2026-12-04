@@ -7,6 +7,7 @@ import {
   type StateCopy,
   type Tone,
 } from "./copy";
+import { glyphFor, type GlyphName } from "./glyph";
 import { isAuthentic, type TapOutcome, type TapProduct } from "./outcome";
 
 /**
@@ -29,6 +30,8 @@ export interface ViewSection {
 
 export interface ResultView {
   tone: Tone;
+  /** The mark on the verdict's seal (the web page's mark for the same state). */
+  glyph: GlyphName;
   headline: string;
   line: string;
   /** A small line above the verdict when no tag was checked. */
@@ -40,6 +43,13 @@ export interface ResultView {
   /** Shown under the product when the result has one but its details did not come. */
   productNote: string | null;
   buy: { label: string; hint: string; record: string } | null;
+  /**
+   * "Ask about this item": offered only where the product itself is on
+   * screen, so a private item, or one whose details are still loading, is
+   * never handed to the assistant from here. Answers explain the record;
+   * they never repeat or replace the verdict above.
+   */
+  ask: { label: string; record: string } | null;
   sections: ViewSection[];
   technical: { title: string; rows: Array<{ label: string; value: string }> };
   footer: string;
@@ -47,7 +57,7 @@ export interface ResultView {
   action: string;
 }
 
-const REGISTRY_STATE_WORDS: Record<number, string> = {
+export const REGISTRY_STATE_WORDS: Record<number, string> = {
   1: "Registered",
   2: "Tag attached",
   3: "Released for sale",
@@ -214,6 +224,7 @@ export function resultView(
 
   return {
     tone: copy.tone,
+    glyph: glyphFor(outcome),
     headline: copy.headline,
     line,
     notice: outcome.kind === "record" ? APP_COPY.noTagChecked : null,
@@ -229,6 +240,7 @@ export function resultView(
     buy: canBuy
       ? { label: APP_COPY.buyButton(outcome.price!), hint: APP_COPY.buyOpensWeb, record: outcome.record! }
       : null,
+    ask: product !== null && outcome.record !== null ? { label: APP_COPY.askButton, record: outcome.record } : null,
     sections: pending ? [] : sectionsFor(outcome),
     technical: { title: WEB_COPY.technical.title, rows: technicalRows(outcome) },
     footer: WEB_COPY.honestStatus,
@@ -243,4 +255,27 @@ export function checkingView(retrying: boolean) {
     line: retrying ? WEB_COPY.checking.slow : WEB_COPY.checking.usual,
     steps: [...WEB_COPY.checking.steps],
   };
+}
+
+/**
+ * How many of the checking frame's three steps really finished, as on the web
+ * page (tap-page.ts `progress.done`): all three when the tag passed and led to
+ * an item record; only "Reading the tag" when the tag was read but the check
+ * went no further. A look-up by number read no tag, so it ticks none. Steps
+ * that did not finish are never shown ticked.
+ */
+export function stepsDoneFor(outcome: TapOutcome): 0 | 1 | 3 {
+  if (outcome.kind === "record") return 0;
+  switch (outcome.state) {
+    case "newForSale":
+    case "newNotForSale":
+    case "owned":
+    case "privateItem":
+    case "notReleased":
+    case "reported":
+    case "retired":
+      return 3;
+    default:
+      return 1;
+  }
 }

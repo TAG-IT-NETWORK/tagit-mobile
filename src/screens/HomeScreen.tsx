@@ -1,37 +1,68 @@
-import React, { useState, useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import {
-  View,
+  Image,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Switch,
   Text,
   TextInput,
-  Switch,
-  StyleSheet,
-  StatusBar,
-  TouchableOpacity,
-  Image,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { ScanButton } from "../components/ScanButton";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { Button } from "../components/design/Button";
+import { Card } from "../components/design/Card";
+import { MiniSeal, glyphForTone } from "../components/design/MiniSeal";
+import { ScanRing, type RingMode } from "../components/design/ScanRing";
+import { Wash } from "../components/design/Wash";
+import { timeAgo } from "../chat/picker";
+import { useHistory } from "../hooks/useHistory";
+import { useReducedMotion } from "../hooks/useReducedMotion";
 import { useVerify } from "../hooks/useVerify";
-import { colors } from "../theme/colors";
-import { spacing, radius, fontSize } from "../theme/spacing";
+import { APP_COPY } from "../tap/copy";
+import { historyWords } from "../tap/history-record";
+import { colors, tones } from "../theme/colors";
+import { radius, spacing, fontSize } from "../theme/spacing";
 import type { RootStackParamList } from "../navigation/types";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "Home">;
 
+const RECENT_SHOWN = 3;
+
+/**
+ * The Tap tab: check a product. One thing to do, in the middle: the ring.
+ * Pressing it (or the button under it) starts reading; the moment a tag is
+ * read the result screen opens and runs the check there (TAP-T11). Under it,
+ * the last few checks made on this phone.
+ */
 export function HomeScreen() {
   const nav = useNavigation<Nav>();
   const { phase, nfcStatus, error, startScan, cancel, reset } = useVerify();
+  const { records, refresh } = useHistory();
+  const reducedMotion = useReducedMotion();
 
   const [tokenInput, setTokenInput] = useState("");
   const [demoMode, setDemoMode] = useState(false);
 
-  const handlePress = useCallback(() => {
+  // A check just made is in the history when the user comes back here.
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  const reading = phase === "scanning";
+  const noReader = nfcStatus === "unsupported" && !demoMode;
+
+  const start = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    if (phase === "scanning") {
+    if (reading) {
       cancel();
       return;
     }
@@ -45,147 +76,171 @@ export function HomeScreen() {
     void startScan().then((sun) => {
       if (sun) nav.navigate("Result", { check: { kind: "tag", sun } });
     });
-  }, [phase, demoMode, tokenInput, cancel, startScan, nav]);
+  }, [reading, demoMode, tokenInput, cancel, startScan, nav]);
 
-  const nfcUnavailable = nfcStatus === "unsupported" && !demoMode;
+  const mode: RingMode = noReader ? "off" : reading ? "reading" : "idle";
+  const recent = records.slice(0, RECENT_SHOWN);
+  const now = new Date();
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.bg} />
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+      <Wash tone="brand" height={420} />
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.header}>
+            <Image source={require("../../assets/icon.png")} style={styles.mark} accessibilityIgnoresInvertColors />
+            <Text style={styles.headerLabel}>{APP_COPY.homeLabel}</Text>
+          </View>
 
-      {/* Header */}
-      <View style={styles.header}>
-        <Image
-          source={require("../../assets/icon.png")}
-          style={styles.logoMark}
-          resizeMode="contain"
-          accessibilityLabel="TAG IT logo"
-        />
-        <Text style={styles.logo}>TAG IT</Text>
-        <Text style={styles.subtitle}>Product check</Text>
-      </View>
-
-      {/* Scan Button */}
-      <View style={styles.scanArea}>
-        <ScanButton
-          phase={phase}
-          onPress={handlePress}
-          disabled={nfcUnavailable}
-        />
-        {phase === "scanning" && (
-          <Text style={styles.hint}>Hold the top of your phone on the tag…</Text>
-        )}
-        {phase === "idle" && nfcStatus === "unsupported" && !demoMode && (
-          <Text style={styles.hintWarn}>This phone can't read tags.</Text>
-        )}
-      </View>
-
-      {/* Error */}
-      {error && (
-        <View style={styles.section}>
-          <ErrorBanner message={error} onDismiss={reset} />
-        </View>
-      )}
-
-      {/* Dev-only controls (token override + demo mode). Hidden in release
-          builds — consumers just tap to scan. */}
-      {__DEV__ && (
-        <>
-          <View style={styles.section}>
-            <Text style={styles.inputLabel}>Record number (dev demo)</Text>
-            <TextInput
-              style={styles.input}
-              value={tokenInput}
-              onChangeText={setTokenInput}
-              placeholder="e.g. 1"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="number-pad"
-              returnKeyType="done"
+          <View style={styles.hero}>
+            <ScanRing
+              mode={mode}
+              onPress={start}
+              reducedMotion={reducedMotion}
+              accessibilityLabel={reading ? APP_COPY.homeCancel : APP_COPY.homeStart}
+            />
+            <Text style={styles.title} accessibilityRole="header">
+              {APP_COPY.homeTitle}
+            </Text>
+            <Text style={styles.line} accessibilityLiveRegion="polite">
+              {noReader ? APP_COPY.homeNoReader : reading ? APP_COPY.homeLineReading : APP_COPY.homeLine}
+            </Text>
+            <Button
+              label={reading ? APP_COPY.homeCancel : APP_COPY.homeStart}
+              kind={reading ? "secondary" : "primary"}
+              onPress={start}
+              disabled={noReader}
+              style={styles.cta}
             />
           </View>
-          <View style={styles.toggleRow}>
-            <View>
-              <Text style={styles.toggleLabel}>Demo Mode (dev)</Text>
-              <Text style={styles.toggleDesc}>Look up a record by number, without a tag</Text>
+
+          {error ? <ErrorBanner message={error} onDismiss={reset} /> : null}
+
+          <View style={styles.recent}>
+            <View style={styles.recentHead}>
+              <Text style={styles.recentTitle} accessibilityRole="header">
+                {APP_COPY.recentTitle}
+              </Text>
+              {records.length > 0 ? (
+                <Pressable onPress={() => nav.navigate("History")} hitSlop={8} accessibilityRole="link">
+                  <Text style={styles.link}>{APP_COPY.recentAll}</Text>
+                </Pressable>
+              ) : null}
             </View>
-            <Switch
-              value={demoMode}
-              onValueChange={setDemoMode}
-              trackColor={{ false: colors.border, true: colors.accent }}
-              thumbColor={colors.bg}
-            />
+            <Card>
+              {recent.length === 0 ? (
+                <Text style={styles.recentEmpty}>{APP_COPY.recentEmpty}</Text>
+              ) : (
+                recent.map((r, i) => {
+                  const tone = r.tone ?? (r.verified ? "ok" : "neutral");
+                  return (
+                    <Pressable
+                      key={r.id}
+                      onPress={() => nav.navigate("History")}
+                      style={({ pressed }) => [styles.row, i > 0 && styles.rowBorder, pressed && styles.pressed]}
+                      accessibilityRole="button"
+                    >
+                      <MiniSeal tone={tone} glyph={glyphForTone(tone)} />
+                      <View style={styles.rowText}>
+                        <Text style={[styles.rowTitle, { color: tones[tone].text }]} numberOfLines={1}>
+                          {historyWords(r)}
+                        </Text>
+                        <Text style={styles.rowSub} numberOfLines={1}>
+                          {[r.productName, timeAgo(r.timestamp, now)].filter(Boolean).join(" · ")}
+                        </Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                    </Pressable>
+                  );
+                })
+              )}
+            </Card>
           </View>
-        </>
-      )}
 
-      {/* Footer */}
-      <View style={styles.footer}>
-        <TouchableOpacity
-          onPress={() => nav.navigate("History")}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.historyLink}>View History</Text>
-        </TouchableOpacity>
-        <View style={styles.netBadge}>
-          <View style={styles.baseLogo} />
-          <Text style={styles.netBadgeText}>Powered by Base</Text>
-          <Text style={styles.netBadgeSub}>· Testnet</Text>
-        </View>
-      </View>
-    </SafeAreaView>
+          {/* Developer-only: look a record up by number, without a tag. Hidden
+              in release builds. */}
+          {__DEV__ && (
+            <View style={styles.dev}>
+              <Text style={styles.inputLabel}>Record number (dev demo)</Text>
+              <TextInput
+                style={styles.input}
+                value={tokenInput}
+                onChangeText={setTokenInput}
+                placeholder="e.g. 1"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="number-pad"
+                returnKeyType="done"
+              />
+              <View style={styles.toggleRow}>
+                <View style={styles.toggleText}>
+                  <Text style={styles.toggleLabel}>Demo Mode (dev)</Text>
+                  <Text style={styles.toggleDesc}>Look up a record by number, without a tag</Text>
+                </View>
+                <Switch
+                  value={demoMode}
+                  onValueChange={setDemoMode}
+                  trackColor={{ false: colors.border, true: colors.brand }}
+                  thumbColor={colors.bg}
+                />
+              </View>
+            </View>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    paddingHorizontal: spacing.lg,
-  },
+  container: { flex: 1, backgroundColor: colors.bg },
+  safe: { flex: 1 },
+  content: { paddingHorizontal: 16, paddingBottom: 32, gap: 20 },
   header: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.md,
-  },
-  logoMark: {
-    width: 60,
-    height: 60,
-    borderRadius: 15,
-    marginBottom: spacing.sm,
-  },
-  logo: {
-    fontSize: fontSize.hero,
-    fontWeight: "900",
-    color: colors.primary,
-    letterSpacing: 4,
-  },
-  subtitle: {
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-  },
-  scanArea: {
-    flex: 1,
     justifyContent: "center",
-    alignItems: "center",
-    gap: spacing.md,
+    gap: 10,
+    paddingTop: 12,
+    paddingBottom: 4,
   },
-  hint: {
-    fontSize: fontSize.sm,
+  mark: { width: 28, height: 28, borderRadius: 7, borderWidth: 1, borderColor: colors.border },
+  headerLabel: { fontSize: 15, fontWeight: "600", color: colors.textSecondary },
+  hero: { alignItems: "center", paddingHorizontal: 8 },
+  title: {
+    marginTop: 4,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+    color: colors.text,
+    textAlign: "center",
+  },
+  line: {
+    marginTop: 6,
+    fontSize: 16,
+    lineHeight: 24,
     color: colors.textSecondary,
-    fontStyle: "italic",
+    textAlign: "center",
+    maxWidth: 320,
+    minHeight: 48,
   },
-  hintWarn: {
-    fontSize: fontSize.sm,
-    color: colors.warning,
-  },
-  section: {
-    marginBottom: spacing.md,
-  },
+  cta: { alignSelf: "stretch", marginTop: 18 },
+  recent: { gap: 8 },
+  recentHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 },
+  recentTitle: { fontSize: 13, fontWeight: "700", color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.6 },
+  link: { fontSize: 15, fontWeight: "700", color: colors.accent },
+  recentEmpty: { padding: 16, fontSize: 15, color: colors.textMuted, textAlign: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14, minHeight: 60 },
+  rowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
+  pressed: { backgroundColor: colors.surface },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontSize: 16, fontWeight: "700" },
+  rowSub: { fontSize: 14, color: colors.textMuted },
+  dev: { gap: spacing.sm },
   inputLabel: {
     fontSize: fontSize.xs,
     color: colors.textMuted,
-    marginBottom: spacing.xs,
     textTransform: "uppercase",
     letterSpacing: 1,
   },
@@ -198,7 +253,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
     fontSize: fontSize.md,
     color: colors.text,
-    fontFamily: "monospace",
   },
   toggleRow: {
     flexDirection: "row",
@@ -209,59 +263,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
-    marginBottom: spacing.md,
   },
-  toggleLabel: {
-    fontSize: fontSize.md,
-    color: colors.text,
-    fontWeight: "600",
-  },
-  toggleDesc: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  footer: {
-    alignItems: "center",
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  netBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceLight,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  baseLogo: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: "#0052FF", // Base brand blue
-  },
-  netBadgeText: {
-    fontSize: fontSize.sm,
-    color: colors.text,
-    fontWeight: "700",
-    letterSpacing: 0.2,
-  },
-  netBadgeSub: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    fontWeight: "600",
-  },
-  historyLink: {
-    fontSize: fontSize.md,
-    color: colors.accent,
-    fontWeight: "700",
-    textDecorationLine: "underline",
-  },
-  footerText: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-  },
+  toggleText: { flex: 1, paddingRight: spacing.sm },
+  toggleLabel: { fontSize: fontSize.md, color: colors.text, fontWeight: "600" },
+  toggleDesc: { fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
 });

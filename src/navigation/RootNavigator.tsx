@@ -32,7 +32,7 @@ export function RootNavigator() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.bg,
           borderTopColor: colors.border,
           height: BAR_CONTENT + insets.bottom,
           paddingBottom: insets.bottom > 0 ? insets.bottom - 2 : 10,
