@@ -1,4 +1,4 @@
-import { availableStates, filterAssets, matchesQuery, matchesState } from "../filter";
+import { availableStates, filterAssets, inUse, isRetired, matchesQuery, matchesState } from "../filter";
 import type { AssetSummary } from "../types";
 
 function asset(overrides: Partial<AssetSummary>): AssetSummary {
@@ -107,5 +107,26 @@ describe("availableStates", () => {
 
   it("returns an empty list for no assets", () => {
     expect(availableStates([])).toEqual([]);
+  });
+});
+
+describe("retired (recycled) items", () => {
+  const RETIRED = asset({ tokenId: "45", name: "Old watch", stateCode: 6, lifecycleState: "RECYCLED" });
+
+  it("are left out of All, and shown by the Retired chip", () => {
+    expect(matchesState(RETIRED, "ALL")).toBe(false);
+    expect(matchesState(RETIRED, "RECYCLED")).toBe(true);
+    expect(filterAssets([ROLEX, RETIRED], "", "ALL")).toEqual([ROLEX]);
+    expect(filterAssets([ROLEX, RETIRED], "", "RECYCLED")).toEqual([RETIRED]);
+  });
+
+  it("still give the Retired chip its place", () => {
+    expect(availableStates([ROLEX, RETIRED])).toEqual(["CLAIMED", "RECYCLED"]);
+  });
+
+  it("are not counted as in use", () => {
+    expect(isRetired(RETIRED)).toBe(true);
+    expect(isRetired(ROLEX)).toBe(false);
+    expect(inUse([ROLEX, RETIRED, ACTIVATED])).toEqual([ROLEX, ACTIVATED]);
   });
 });

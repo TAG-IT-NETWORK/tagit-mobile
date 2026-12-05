@@ -69,6 +69,14 @@ describe("what the Ask tab offers", () => {
       ["71", "Item 71"],
     ]);
   });
+
+  it("does not offer retired (recycled) items", () => {
+    const choices = ownedChoices(
+      [owned("70", { name: "Bag" }), owned("72", { name: "Old watch", stateCode: 6, lifecycleState: "RECYCLED" })],
+      new Set(),
+    );
+    expect(choices.map((c) => c.record)).toEqual(["70"]);
+  });
 });
 
 describe("timeAgo", () => {

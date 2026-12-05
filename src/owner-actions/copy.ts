@@ -61,7 +61,7 @@ export const ACTION_COPY: Record<OwnerActionKind, OwnerActionCopy> = {
   recycle: {
     title: "Recycle",
     hint: "Retire the item for good",
-    blurb: `Recycling retires the item for good: its tag will show it as retired, and it leaves My items. To protect you, it happens after ${RECYCLE_GRACE_HOURS} hours; you can cancel from the item's page until then.`,
+    blurb: `Recycling retires the item for good: its tag will show it as retired. It stays yours on record, out of sight under Retired in My items. To protect you, it happens after ${RECYCLE_GRACE_HOURS} hours; you can cancel from the item's page until then.`,
     icon: "leaf-outline",
     tone: "success",
     confirmLabel: "Schedule recycling",

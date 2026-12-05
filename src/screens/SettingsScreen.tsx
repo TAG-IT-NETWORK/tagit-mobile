@@ -16,6 +16,7 @@ import { useEmailAccount } from "../account/session";
 import { useAccountStore } from "../account/store";
 import { useMyItems } from "../account/useMyItems";
 import { resetSignIn } from "../account/useSignIn";
+import { inUse } from "../vault/filter";
 import type { Address } from "viem";
 import { useWallet } from "../wallet/useWallet";
 import { useBalance } from "../wallet/useBalance";
@@ -108,7 +109,8 @@ export function SettingsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
   const tabs = useNavigation<NavigationProp<RootTabParamList>>();
   const { activeAddress, mode, forget } = useWallet();
-  const { assets } = useMyItems();
+  // Retired items left the everyday list, so they are not counted here.
+  const assets = inUse(useMyItems().assets);
   const emailAccount = useEmailAccount();
   const emailAddress = useAccountStore((s) => s.address);
   const { records, clear: clearHistory, refresh: refreshHistory } = useHistory();

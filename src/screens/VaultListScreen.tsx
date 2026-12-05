@@ -18,7 +18,7 @@ import { ACCOUNT_COPY } from "../account/copy";
 import { useEmailAccount } from "../account/session";
 import { useAccountHydrated, useAccountStore } from "../account/store";
 import { useMyItems } from "../account/useMyItems";
-import { availableStates, filterAssets, type StateFilter } from "../vault/filter";
+import { availableStates, filterAssets, isRetired, type StateFilter } from "../vault/filter";
 import { AssetCard } from "../components/AssetCard";
 import { OnboardingScreen } from "./OnboardingScreen";
 import { DEV_OWNER } from "../config/env";
@@ -65,6 +65,12 @@ export function VaultListScreen({ navigation }: Props) {
     [assets, query, stateFilter],
   );
   const chipStates = useMemo(() => availableStates(assets), [assets]);
+  // Retired (recycled) items are left out of "All"; the Retired chip shows them.
+  const retiredCount = useMemo(() => assets.filter(isRetired).length, [assets]);
+  const showRetired = () => {
+    setQuery("");
+    setStateFilter("RECYCLED");
+  };
   // A selected state can disappear from the list (e.g. the last CLAIMED asset
   // was transferred away) — fall back to ALL instead of a stuck-empty vault.
   useEffect(() => {
@@ -184,7 +190,7 @@ export function VaultListScreen({ navigation }: Props) {
         )}
       </View>
 
-      {chipStates.length >= 2 && (
+      {(chipStates.length >= 2 || retiredCount > 0) && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -224,12 +230,31 @@ export function VaultListScreen({ navigation }: Props) {
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
         }
         ListEmptyComponent={
-          <View style={styles.noMatches}>
-            <Text style={styles.empty}>No matching items.</Text>
-            <Pressable onPress={clearFilters} hitSlop={8} accessibilityRole="button">
-              <Text style={styles.hint}>Clear search & filters</Text>
+          stateFilter === "ALL" && !query.trim() && retiredCount > 0 ? (
+            <View style={styles.noMatches}>
+              <Text style={styles.empty}>All your items are retired.</Text>
+              <Pressable onPress={showRetired} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.hint}>Show retired items</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.noMatches}>
+              <Text style={styles.empty}>No matching items.</Text>
+              <Pressable onPress={clearFilters} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.hint}>Clear search & filters</Text>
+              </Pressable>
+            </View>
+          )
+        }
+        ListFooterComponent={
+          stateFilter === "ALL" && retiredCount > 0 && filtered.length > 0 ? (
+            <Pressable onPress={showRetired} hitSlop={8} accessibilityRole="button" style={styles.retiredNote}>
+              <Text style={styles.hint}>
+                {retiredCount === 1 ? "1 retired item is hidden." : `${retiredCount} retired items are hidden.`}{" "}
+                <Text style={styles.retiredLink}>Show</Text>
+              </Text>
             </Pressable>
-          </View>
+          ) : null
         }
         renderItem={({ item }) => (
           <AssetCard
@@ -293,6 +318,8 @@ const styles = StyleSheet.create({
   chipText: { fontSize: fontSize.sm, color: colors.textSecondary, fontWeight: "600" },
   chipTextSelected: { color: colors.accent, fontWeight: "700" },
   list: { padding: spacing.sm, backgroundColor: colors.bg, flexGrow: 1 },
+  retiredNote: { alignItems: "center", paddingVertical: spacing.md },
+  retiredLink: { color: colors.accent, fontWeight: "700" },
   noMatches: {
     flex: 1,
     alignItems: "center",

@@ -15,7 +15,7 @@ function norm(s: string): string {
 
 /**
  * Case-insensitive match on the title the card actually displays (name, or
- * the "Asset #id" fallback for unnamed assets) or the token id. A leading "#"
+ * the "Item 47" fallback for unnamed items) or the record number. A leading "#"
  * targets the token id only ("#43"); a bare query matches either ("43",
  * "rolex").
  */
@@ -31,9 +31,23 @@ export function matchesQuery(asset: AssetSummary, query: string): boolean {
   return norm(asset.name ?? `Item ${asset.tokenId}`).includes(q);
 }
 
-/** True when the asset's lifecycle state passes the chip filter. */
+/**
+ * A recycled item is retired for good. It stays its owner's on record (the
+ * token is not burned), but it leaves the everyday list: "All" shows the
+ * items still in use, and the Retired chip shows the rest.
+ */
+export function isRetired(asset: Pick<AssetSummary, "lifecycleState">): boolean {
+  return asset.lifecycleState === "RECYCLED";
+}
+
+/** The items still in use: everything but the retired ones. */
+export function inUse<T extends Pick<AssetSummary, "lifecycleState">>(assets: T[]): T[] {
+  return assets.filter((a) => !isRetired(a));
+}
+
+/** True when the asset's lifecycle state passes the chip filter. "All" leaves retired items out. */
 export function matchesState(asset: AssetSummary, filter: StateFilter): boolean {
-  return filter === "ALL" || asset.lifecycleState === filter;
+  return filter === "ALL" ? !isRetired(asset) : asset.lifecycleState === filter;
 }
 
 /** Apply both the free-text query and the state chip to the asset list. */
