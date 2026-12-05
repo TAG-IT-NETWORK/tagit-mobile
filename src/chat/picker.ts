@@ -10,9 +10,9 @@
  */
 import type { ScanRecord } from "../types/challenge";
 import { gridImageUri } from "../vault/display";
+import { isRetired } from "../vault/filter";
 import type { AssetSummary } from "../vault/types";
 import { ASK_COPY } from "./copy";
-import { isRetired } from "../vault/filter";
 
 export type AskTone = "ok" | "warn" | "bad" | "neutral";
 

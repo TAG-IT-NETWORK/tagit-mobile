@@ -240,6 +240,12 @@ export function VaultListScreen({ navigation }: Props) {
           ) : (
             <View style={styles.noMatches}>
               <Text style={styles.empty}>No matching items.</Text>
+              {stateFilter === "ALL" && retiredCount > 0 ? (
+                // The search may match a retired item: look there, same search.
+                <Pressable onPress={() => setStateFilter("RECYCLED")} hitSlop={8} accessibilityRole="button">
+                  <Text style={[styles.hint, styles.retiredLink]}>Search retired items</Text>
+                </Pressable>
+              ) : null}
               <Pressable onPress={clearFilters} hitSlop={8} accessibilityRole="button">
                 <Text style={styles.hint}>Clear search & filters</Text>
               </Pressable>
