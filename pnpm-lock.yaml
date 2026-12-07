@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@babel/runtime':
-        specifier: ^7.29.10
-        version: 7.29.16
+        specifier: ^7.29.17
+        version: 7.29.17
       '@expo/vector-icons':
         specifier: ~14.0.4
         version: 14.0.4
@@ -1094,8 +1094,8 @@ packages:
     peerDependencies:
       '@babel/core': ^7.0.0-0
 
-  '@babel/runtime@7.29.16':
-    resolution: {integrity: sha512-LKBjGopxrQE0aFucNL69OyyyF143MOWUULEOftU3oCgyD35Sy84UUpVnt/sNvTb7ZmCyALSt7om+fojlW35zYQ==}
+  '@babel/runtime@7.29.17':
+    resolution: {integrity: sha512-CvlZdpED5dsu21yK0DfpXksJWt1zeW09lY49hp7P9cA5Qedx/QkwEs1PfluSJjijH9i94oT9LmtgGWlPY8ISzw==}
     engines: {node: '>=6.9.0'}
 
   '@babel/template@7.28.6':
@@ -6120,7 +6120,7 @@ snapshots:
       pirates: 4.0.7
       source-map-support: 0.5.21
 
-  '@babel/runtime@7.29.16': {}
+  '@babel/runtime@7.29.17': {}
 
   '@babel/template@7.28.6':
     dependencies:
@@ -6177,7 +6177,7 @@ snapshots:
   '@expo/cli@0.22.28(supports-color@8.1.1)':
     dependencies:
       '@0no-co/graphql.web': 1.2.0
-      '@babel/runtime': 7.29.16
+      '@babel/runtime': 7.29.17
       '@expo/code-signing-certificates': 0.0.6
       '@expo/config': 10.0.11(supports-color@8.1.1)
       '@expo/config-plugins': 9.0.17(supports-color@8.1.1)
@@ -8123,7 +8123,7 @@ snapshots:
 
   expo@52.0.49(@babel/core@7.29.0(supports-color@8.1.1))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@8.1.1))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@18.3.28)(react@18.3.1)(supports-color@8.1.1))(react@18.3.1)(supports-color@8.1.1):
     dependencies:
-      '@babel/runtime': 7.29.16
+      '@babel/runtime': 7.29.17
       '@expo/cli': 0.22.28(supports-color@8.1.1)
       '@expo/config': 10.0.11(supports-color@8.1.1)
       '@expo/config-plugins': 9.0.17(supports-color@8.1.1)
@@ -9312,7 +9312,7 @@ snapshots:
 
   metro-runtime@0.81.5:
     dependencies:
-      '@babel/runtime': 7.29.16
+      '@babel/runtime': 7.29.17
       flow-enums-runtime: 0.0.6
 
   metro-source-map@0.81.5(supports-color@8.1.1):
