@@ -5,7 +5,15 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 5
+    # Batch routine developer tooling only. Security fixes keep their own cadence.
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
+    groups:
+      development-patches:
+        applies-to: version-updates
+        dependency-type: development
+        update-types: ["patch"]
     labels:
       - "dependencies"
     commit-message:
