@@ -56,5 +56,13 @@
         ]
       }
     }
+  },
+  "pnpm": {
+    "overrides": {
+      "tar@>=6.0.0 <7.0.0": "7.5.24"
+    },
+    "patchedDependencies": {
+      "@expo/cli@0.22.28": "patches/@expo__cli@0.22.28.patch"
+    }
   }
 }
