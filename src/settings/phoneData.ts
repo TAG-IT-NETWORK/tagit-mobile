@@ -22,7 +22,7 @@ export const PHONE_DATA = {
     {
       icon: "mail-outline",
       title: "Your sign-in, if you sign in with email",
-      body: "Kept in this phone's secure storage by our sign-in provider, Privy. The app also keeps the address of your email account. Your email is not stored on our servers.",
+      body: "Kept in this phone's secure storage by our sign-in provider, Privy. The app also keeps the address of your email account. The app does not send your email to our servers.",
     },
     {
       icon: "time-outline",
@@ -49,7 +49,7 @@ export const PHONE_DATA = {
   sent: [
     "When you check a product: the reading from its tag, so the brand's record can answer.",
     "When you open My items: the public address of this phone's key, and of your email account if you are signed in, so the list can be shown.",
-    "When you sign in with email: your email and the code go to Privy, our sign-in provider. They do not go to our servers.",
+    "When you sign in with email: your email and the code go to Privy, our sign-in provider. The app does not send them to our servers.",
     "When you ask a question: your question, recent messages of that conversation and the item's record number, so an AI service can answer from the record.",
   ],
   more: "More in our",

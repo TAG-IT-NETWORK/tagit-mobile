@@ -1,5 +1,14 @@
 import { ACCOUNT_COPY } from "../copy";
-import { SIGN_IN_START, changeEmail, requestCode, submitCode, type SignInDeps, type SignInState } from "../flow";
+import {
+  SIGN_IN_START,
+  changeEmail,
+  cleared,
+  requestCode,
+  submitCode,
+  working,
+  type SignInDeps,
+  type SignInState,
+} from "../flow";
 
 function deps(over: Partial<SignInDeps> = {}) {
   let clock = 1_000_000;
@@ -25,15 +34,26 @@ describe("asking for a code", () => {
     const next = await requestCode(SIGN_IN_START, "  Shopper@Example.com ", d);
     expect(d.sendCode).toHaveBeenCalledTimes(1);
     expect(d.sendCode).toHaveBeenCalledWith("shopper@example.com");
-    expect(next).toEqual({ phase: "code", email: "shopper@example.com", sentAt: 1_000_000, error: null });
+    expect(next).toEqual({ phase: "code", email: "shopper@example.com", sentAt: 1_000_000, busy: false, error: null });
   });
 
   it("stays on the email step, signed out, when the code could not be sent", async () => {
     const { d } = deps({ sendCode: jest.fn(async () => Promise.reject(new Error("offline"))) });
     const next = await requestCode(SIGN_IN_START, "shopper@example.com", d);
     expect(next.phase).toBe("email");
-    expect(next.sentAt).toBeNull();
+    expect(next.email).toBe("");
     expect(next.error).toBe(ACCOUNT_COPY.error.couldNotSend);
+  });
+
+  it("counts the 30 seconds from every attempt, sent or not", async () => {
+    const { d, tick } = deps({ sendCode: jest.fn(async () => Promise.reject(new Error("timeout"))) });
+    const failed = await requestCode(SIGN_IN_START, "shopper@example.com", d);
+    expect(failed.sentAt).toBe(1_000_000);
+
+    tick(5_000);
+    const again = await requestCode(failed, "shopper@example.com", d);
+    expect(d.sendCode).toHaveBeenCalledTimes(1);
+    expect(again.error).toBe(ACCOUNT_COPY.signIn.resendWait(25));
   });
 
   it("allows one request per 30 seconds, for any email", async () => {
@@ -43,7 +63,6 @@ describe("asking for a code", () => {
     tick(10_000);
     const tooSoon = await requestCode(first, "shopper@example.com", d);
     expect(d.sendCode).toHaveBeenCalledTimes(1);
-    expect(tooSoon.phase).toBe("code");
     expect(tooSoon.error).toBe(ACCOUNT_COPY.signIn.resendWait(20));
 
     // Going back to the email step does not reset the wait.
@@ -56,45 +75,69 @@ describe("asking for a code", () => {
     expect(d.sendCode).toHaveBeenCalledTimes(2);
     expect(again.error).toBeNull();
   });
+
+  it("asking for a new code keeps the person on the code step, whatever happens", async () => {
+    const onCode: SignInState = { phase: "code", email: "shopper@example.com", sentAt: 1_000_000, busy: false, error: null };
+    // While the request is on its way, only `busy` changes: the step stays.
+    expect(working(onCode)).toEqual({ ...onCode, busy: true });
+
+    const waiting = deps();
+    expect((await requestCode(onCode, onCode.email, waiting.d)).phase).toBe("code");
+
+    const failing = deps({ sendCode: jest.fn(async () => Promise.reject(new Error("offline"))) });
+    failing.tick(31_000);
+    const failed = await requestCode(onCode, onCode.email, failing.d);
+    expect(failed.phase).toBe("code");
+    expect(failed.busy).toBe(false);
+  });
 });
 
 describe("signing in with the code", () => {
-  const onCodeStep: SignInState = { phase: "code", email: "shopper@example.com", sentAt: 1_000_000, error: null };
+  const onCodeStep: SignInState = { phase: "code", email: "shopper@example.com", sentAt: 1_000_000, busy: false, error: null };
 
   it("does not ask the provider about text that is not a 6-digit code", async () => {
     const { d } = deps();
     for (const bad of ["", "12345", "abcdef", "1234567"]) {
-      const next = await submitCode(onCodeStep, bad, d);
-      expect(next).toEqual({ ...onCodeStep, error: ACCOUNT_COPY.error.badCode });
+      expect(await submitCode(onCodeStep, bad, d)).toEqual({
+        state: { ...onCodeStep, error: ACCOUNT_COPY.error.badCode },
+        signedIn: false,
+      });
     }
     expect(d.loginWithCode).not.toHaveBeenCalled();
   });
 
   it("a wrong code fails: the person stays signed out, on the code step", async () => {
+    const wrong = { state: { ...onCodeStep, error: ACCOUNT_COPY.error.wrongCode }, signedIn: false };
+
     const refused = deps({ loginWithCode: jest.fn(async () => false) });
-    expect(await submitCode(onCodeStep, "000000", refused.d)).toEqual({
-      ...onCodeStep,
-      error: ACCOUNT_COPY.error.wrongCode,
-    });
+    expect(await submitCode(onCodeStep, "000000", refused.d)).toEqual(wrong);
 
     const threw = deps({ loginWithCode: jest.fn(async () => Promise.reject(new Error("invalid code"))) });
-    expect(await submitCode(onCodeStep, "000000", threw.d)).toEqual({
-      ...onCodeStep,
-      error: ACCOUNT_COPY.error.wrongCode,
-    });
+    expect(await submitCode(onCodeStep, "000000", threw.d)).toEqual(wrong);
+
+    // Anything but a plain yes from the provider is a no.
+    const odd = deps({ loginWithCode: jest.fn(async () => "yes" as unknown as boolean) });
+    expect(await submitCode(onCodeStep, "000000", odd.d)).toEqual(wrong);
   });
 
-  it("the right code signs in, with the email the code was sent to", async () => {
+  it("the right code signs in, with the email the code was sent to, and empties the form", async () => {
     const { d } = deps();
     const next = await submitCode(onCodeStep, " 123456 ", d);
     expect(d.loginWithCode).toHaveBeenCalledWith("shopper@example.com", "123456");
-    expect(next).toEqual({ ...onCodeStep, phase: "done", error: null });
+    expect(next).toEqual({ state: { ...SIGN_IN_START, sentAt: 1_000_000 }, signedIn: true });
   });
 
-  it("goes back to the email step when there is no email to check a code for", async () => {
+  it("checks no code when there is no email to check it for", async () => {
     const { d } = deps();
-    const next = await submitCode(SIGN_IN_START, "123456", d);
+    expect((await submitCode(SIGN_IN_START, "123456", d)).signedIn).toBe(false);
+    expect((await submitCode({ ...onCodeStep, email: "" }, "123456", d)).signedIn).toBe(false);
     expect(d.loginWithCode).not.toHaveBeenCalled();
-    expect(next.phase).toBe("email");
+  });
+});
+
+describe("the form after sign-in or sign-out", () => {
+  it("drops the email and the message, and keeps the 30-second wait", () => {
+    const used: SignInState = { phase: "code", email: "shopper@example.com", sentAt: 1_000_000, busy: true, error: "x" };
+    expect(cleared(used)).toEqual({ phase: "email", email: "", sentAt: 1_000_000, busy: false, error: null });
   });
 });

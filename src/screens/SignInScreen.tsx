@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -29,7 +29,8 @@ const COPY = ACCOUNT_COPY.signIn;
  * Two steps: the email, then the 6-digit code the sign-in provider emails.
  * Nothing here signs, sends or moves an item. The rules (what counts as an
  * email, one code request per 30 seconds, what a wrong code does) are in
- * src/account/flow.ts; this file is the layout around them.
+ * src/account/flow.ts; this file is the layout around them. "You are signed
+ * in" is shown from the session alone, never from the form.
  */
 export function SignInScreen() {
   const tabs = useNavigation<NavigationProp<RootTabParamList>>();
@@ -37,6 +38,23 @@ export function SignInScreen() {
   const { state, askForCode, submit, back } = useSignIn();
   const [email, setEmail] = useState(state.email);
   const [code, setCode] = useState("");
+  // The provider took the code a moment ago and the session is on its way.
+  // Local to this visit: whether a person IS signed in comes from the session.
+  const [justSignedIn, setJustSignedIn] = useState(false);
+
+  // If the session does not follow, go back to the form instead of waiting for ever.
+  useEffect(() => {
+    if (!justSignedIn || account.signedIn) return;
+    const timer = setTimeout(() => setJustSignedIn(false), 15_000);
+    return () => clearTimeout(timer);
+  }, [justSignedIn, account.signedIn]);
+
+  const signIn = async () => {
+    if (await submit(code)) {
+      setCode("");
+      setJustSignedIn(true);
+    }
+  };
 
   if (!account.available) {
     return (
@@ -46,7 +64,7 @@ export function SignInScreen() {
     );
   }
 
-  if (account.signedIn || state.phase === "done") {
+  if (account.signedIn) {
     return (
       <View style={styles.center}>
         <Ionicons name="checkmark-circle" size={56} color={colors.success} />
@@ -57,6 +75,14 @@ export function SignInScreen() {
             <ActivityIndicator color={colors.primary} />
             <Text style={styles.note}>{COPY.settingUp}</Text>
           </View>
+        ) : null}
+        {account.setupFailed ? (
+          <>
+            <Text style={styles.error}>{COPY.setupFailed}</Text>
+            <Pressable onPress={account.retrySetup} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.link}>{COPY.tryAgain}</Text>
+            </Pressable>
+          </>
         ) : null}
         <Pressable
           onPress={() => tabs.navigate("Vault", { screen: "VaultList" })}
@@ -69,8 +95,17 @@ export function SignInScreen() {
     );
   }
 
-  const busy = state.phase === "sending" || state.phase === "verifying";
-  const onCodeStep = state.phase === "code" || state.phase === "verifying";
+  if (justSignedIn) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.primary} />
+        <Text style={styles.lead}>{COPY.signingIn}</Text>
+      </View>
+    );
+  }
+
+  const busy = state.busy;
+  const onCodeStep = state.phase === "code";
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -92,10 +127,10 @@ export function SignInScreen() {
               maxLength={6}
               editable={!busy}
               accessibilityLabel={COPY.codeLabel}
-              onSubmitEditing={() => void submit(code)}
+              onSubmitEditing={() => void signIn()}
             />
             <Pressable
-              onPress={() => void submit(code)}
+              onPress={() => void signIn()}
               disabled={busy}
               style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed, busy && styles.disabled]}
               accessibilityRole="button"

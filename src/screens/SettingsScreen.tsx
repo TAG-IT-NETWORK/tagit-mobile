@@ -180,6 +180,28 @@ export function SettingsScreen() {
               <>
                 <Row first icon="mail-outline" label={ACCOUNT.emailRow} value={emailAccount.email ?? ""} />
                 {emailAccount.settingUp ? <Row icon="hourglass-outline" label={ACCOUNT.settingUp} /> : null}
+                {emailAccount.setupFailed ? (
+                  <Row icon="alert-circle-outline" label={ACCOUNT.setupFailed} onPress={emailAccount.retrySetup} />
+                ) : null}
+                <Row icon="log-out-outline" label={ACCOUNT.signOut} destructive onPress={confirmSignOut} />
+              </>
+            ) : emailAddress ? (
+              // An address is kept but there is no session to show: the
+              // provider is still loading, or cannot be reached. The person
+              // can always sign out, so the account's items can always be
+              // taken off this phone.
+              <>
+                <Row
+                  first
+                  icon="mail-outline"
+                  label={ACCOUNT.keptRow}
+                  value={emailAccount.unreachable ? ACCOUNT.unreachable : ACCOUNT.checking}
+                />
+                {emailAccount.unreachable ? (
+                  <View style={[styles.row, styles.rowBorder]}>
+                    <Text style={styles.accountNote}>{ACCOUNT.unreachableNote}</Text>
+                  </View>
+                ) : null}
                 <Row icon="log-out-outline" label={ACCOUNT.signOut} destructive onPress={confirmSignOut} />
               </>
             ) : (

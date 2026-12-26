@@ -30,10 +30,12 @@ describe("account words", () => {
     expect(ACCOUNT_COPY.label).toEqual({ phone: "This phone", email: "Email account" });
   });
 
-  it("say who keeps the email, and that our servers do not", () => {
+  it("say where the email goes, and claim only what this app does", () => {
     expect(ACCOUNT_COPY.signIn.privacy).toMatch(/only to sign you in/);
     expect(ACCOUNT_COPY.signIn.privacy).toMatch(/Privy/);
-    expect(ACCOUNT_COPY.signIn.privacy).toMatch(/TAG IT's servers do not store it/);
+    expect(ACCOUNT_COPY.signIn.privacy).toMatch(/This app does not send it to TAG IT's servers/);
+    // No statement about what any server stores: the app's code cannot show that.
+    for (const t of all) expect(t).not.toMatch(/servers? (do|does) not (store|keep)|never stored?/i);
   });
 
   it("count seconds in the wait message", () => {

@@ -1,4 +1,15 @@
-import { RESEND_WAIT_MS, isCode, isEmail, normalizeEmail, sessionAddress, sessionEmail, waitLeftMs } from "../rules";
+import {
+  RESEND_WAIT_MS,
+  codeAccepted,
+  isCode,
+  isEmail,
+  keptAddressStep,
+  normalizeEmail,
+  sessionAddress,
+  sessionEmail,
+  waitLeftMs,
+  type SessionView,
+} from "../rules";
 
 const EMAIL_ACCOUNT = "0xCBD1B6180F673D0d2a238ea6478F18D48Fd4D868";
 
@@ -80,5 +91,56 @@ describe("what is read from a signed-in session", () => {
     expect(sessionAddress({ linked_accounts: [] })).toBeNull();
     expect(sessionAddress({ linked_accounts: [wallet({ address: "0x1234" })] })).toBeNull();
     expect(sessionAddress({ linked_accounts: [wallet({ address: 42 })] })).toBeNull();
+  });
+});
+
+describe("what counts as the provider taking the code", () => {
+  it("is a user record, and nothing else", () => {
+    expect(codeAccepted({ id: "did:privy:abc", linked_accounts: [] })).toBe(true);
+    for (const no of [undefined, null, false, true, "", "ok", 0, 1]) expect(codeAccepted(no)).toBe(false);
+  });
+});
+
+describe("what happens to the kept address, for each state of the session", () => {
+  const view = (over: Partial<SessionView>): SessionView => ({
+    ready: true,
+    hasUser: false,
+    address: null,
+    hasError: false,
+    signOutPending: false,
+    ...over,
+  });
+
+  it("touches nothing until the provider has loaded", () => {
+    expect(keptAddressStep(view({ ready: false }))).toEqual({ do: "wait" });
+    expect(keptAddressStep(view({ ready: false, hasError: true }))).toEqual({ do: "wait" });
+    expect(keptAddressStep(view({ ready: false, hasUser: true, address: EMAIL_ACCOUNT }))).toEqual({ do: "wait" });
+  });
+
+  it("keeps the signed-in person's address", () => {
+    expect(keptAddressStep(view({ hasUser: true, address: EMAIL_ACCOUNT }))).toEqual({ do: "set", address: EMAIL_ACCOUNT });
+  });
+
+  it("keeps no address for a signed-in person who has no account yet, so nobody else's can show", () => {
+    expect(keptAddressStep(view({ hasUser: true }))).toEqual({ do: "forget", signedOut: false });
+    expect(keptAddressStep(view({ hasUser: true, hasError: true }))).toEqual({ do: "forget", signedOut: false });
+  });
+
+  it("keeps the address when the provider cannot be reached, so My items still opens", () => {
+    expect(keptAddressStep(view({ hasError: true }))).toEqual({ do: "keep" });
+  });
+
+  it("forgets the address once the person is signed out for certain", () => {
+    expect(keptAddressStep(view({}))).toEqual({ do: "forget", signedOut: true });
+    expect(keptAddressStep(view({ signOutPending: true }))).toEqual({ do: "forget", signedOut: true });
+  });
+
+  it("ends a session that comes back after Sign out was pressed, and never keeps its address", () => {
+    expect(keptAddressStep(view({ hasUser: true, address: EMAIL_ACCOUNT, signOutPending: true }))).toEqual({ do: "endSession" });
+    expect(keptAddressStep(view({ hasUser: true, signOutPending: true }))).toEqual({ do: "endSession" });
+  });
+
+  it("waits, with Sign out pressed and the provider unreachable", () => {
+    expect(keptAddressStep(view({ hasError: true, signOutPending: true }))).toEqual({ do: "keep" });
   });
 });

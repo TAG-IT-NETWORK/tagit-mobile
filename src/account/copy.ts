@@ -2,9 +2,10 @@
  * Words for email sign-in and the two accounts. Plain English: no chain,
  * token or protocol terms (src/account/__tests__/copy.test.ts holds the list).
  *
- * The privacy lines say what the code does: the email goes to the sign-in
- * provider only, and this app keeps the account's address, not the email.
- * Change them when that changes.
+ * The privacy lines say only what this app's code does: it sends the email
+ * to the sign-in provider and to nobody else, and it keeps the account's
+ * address, not the email. They make no statement about other systems.
+ * Change them when the code changes.
  */
 export const ACCOUNT_COPY = {
   /** The marks on items and on Profile. */
@@ -28,11 +29,14 @@ export const ACCOUNT_COPY = {
       seconds === 1 ? "You can ask for a new code in 1 second." : `You can ask for a new code in ${seconds} seconds.`,
     changeEmail: "Use a different email",
     privacy:
-      "We use your email only to sign you in. Our sign-in provider, Privy, keeps it. TAG IT's servers do not store it.",
+      "We use your email only to sign you in. It goes to our sign-in provider, Privy, which keeps it. This app does not send it to TAG IT's servers.",
     privacyLink: "Privacy policy",
     done: "You are signed in.",
     openItems: "Open My items",
+    signingIn: "Signing you in…",
     settingUp: "Setting up your account…",
+    setupFailed: "We couldn't finish setting up your account.",
+    tryAgain: "Try again",
     unavailable: "Email sign-in is not part of this build.",
   },
 
@@ -49,12 +53,24 @@ export const ACCOUNT_COPY = {
     signedOutNote: "Sign in to see the items you bought with your email.",
     emailRow: "Email",
     settingUp: "Setting up your account…",
+    setupFailed: "Couldn't finish setting up. Try again",
+    keptRow: "Email account",
+    checking: "Checking…",
+    unreachable: "Can't reach sign-in",
+    unreachableNote:
+      "We can't reach the sign-in service right now. Your items are shown from this phone's copy.",
     signOut: "Sign out",
     signOutTitle: "Sign out?",
     signOutBody:
       "The items of your email account leave this phone's list. They stay yours and come back when you sign in again.",
     signOutConfirm: "Sign out",
     cancel: "Cancel",
+  },
+
+  items: {
+    phoneKeyError:
+      "We couldn't open this phone's secure storage, so items kept with this phone's key are not shown.",
+    retry: "Tap to retry",
   },
 
   onboarding: {

@@ -75,3 +75,54 @@ export function sessionAddress(user: SessionUser | null | undefined): Address | 
     return null;
   }
 }
+
+/**
+ * What the provider's code check gave back. Signed in only when it is a user
+ * record: nothing, false or any other value is a refusal.
+ */
+export function codeAccepted(result: unknown): boolean {
+  return typeof result === "object" && result !== null;
+}
+
+/** The session, as far as the kept address depends on it. */
+export interface SessionView {
+  /** The provider has loaded and the stored session was restored or found absent. */
+  ready: boolean;
+  /** A person is signed in. */
+  hasUser: boolean;
+  /** The signed-in person's account address, when they have one. */
+  address: Address | null;
+  /** The provider reported an error, such as not being reachable at launch. */
+  hasError: boolean;
+  /** The person pressed Sign out, and the provider has not confirmed it yet. */
+  signOutPending: boolean;
+}
+
+export type KeptAddressStep =
+  | { do: "wait" }
+  | { do: "keep" }
+  | { do: "set"; address: Address }
+  | { do: "forget"; signedOut: boolean }
+  | { do: "endSession" };
+
+/**
+ * What to do with the address kept on the phone, for a given session.
+ *
+ *   - not loaded yet: wait, touch nothing;
+ *   - a session that comes back after the person pressed Sign out: end it;
+ *   - signed in with an account: keep that address, and no other;
+ *   - signed in without an account yet: keep none, so a previous person's
+ *     address can never show under this person's sign-in;
+ *   - no session and an error: the provider keeps its stored session and
+ *     tries again, so the address stays and My items still opens;
+ *   - no session and no error: signed out for certain. The address goes.
+ */
+export function keptAddressStep(view: SessionView): KeptAddressStep {
+  if (!view.ready) return { do: "wait" };
+  if (view.hasUser) {
+    if (view.signOutPending) return { do: "endSession" };
+    return view.address ? { do: "set", address: view.address } : { do: "forget", signedOut: false };
+  }
+  if (view.hasError) return { do: "keep" };
+  return { do: "forget", signedOut: true };
+}

@@ -16,7 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useWallet } from "../wallet/useWallet";
 import { ACCOUNT_COPY } from "../account/copy";
 import { useEmailAccount } from "../account/session";
-import { useAccountStore } from "../account/store";
+import { useAccountHydrated, useAccountStore } from "../account/store";
 import { useMyItems } from "../account/useMyItems";
 import { availableStates, filterAssets, type StateFilter } from "../vault/filter";
 import { AssetCard } from "../components/AssetCard";
@@ -51,6 +51,9 @@ export function VaultListScreen({ navigation }: Props) {
   // a background conditional refetch (ETag; 304 = no-op).
   const emailAccount = useEmailAccount();
   const emailAddress = useAccountStore((s) => s.address);
+  // Until the kept address has been read from disk, "no email account" is
+  // not known: the first-run screen must wait for it.
+  const accountHydrated = useAccountHydrated();
   const tabs = useNavigation<NavigationProp<RootTabParamList>>();
   const { assets, marks, loading, refreshing, error, refresh } = useMyItems();
 
@@ -92,8 +95,8 @@ export function VaultListScreen({ navigation }: Props) {
       );
     }
     // Restore still in flight: hold on a spinner until we know whether a
-    // wallet exists.
-    if (!restored) {
+    // wallet exists, and whether an email account is kept on this phone.
+    if (!restored || !accountHydrated) {
       return (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />
@@ -121,6 +124,17 @@ export function VaultListScreen({ navigation }: Props) {
     );
   }
 
+  // The email account's items are on screen, but this phone's key could not
+  // be read: say so and offer the same retry as the full-screen case above.
+  // Never onboarding here either.
+  const phoneKeyNotice =
+    !activeAddress && !DEV_OWNER && !restored && status === "error" ? (
+      <Pressable onPress={() => void restore()} style={styles.notice} accessibilityRole="button">
+        <Text style={styles.noticeText}>{ACCOUNT_COPY.items.phoneKeyError}</Text>
+        <Text style={styles.noticeRetry}>{ACCOUNT_COPY.items.retry}</Text>
+      </Pressable>
+    ) : null;
+
   if (error && assets.length === 0) {
     return (
       <View style={styles.center}>
@@ -135,6 +149,7 @@ export function VaultListScreen({ navigation }: Props) {
   if (assets.length === 0) {
     return (
       <View style={styles.center}>
+        {phoneKeyNotice}
         <Text style={styles.empty}>No items yet.</Text>
         <Text style={styles.hint}>Tap an item's tag to claim it.</Text>
       </View>
@@ -148,6 +163,7 @@ export function VaultListScreen({ navigation }: Props) {
 
   return (
     <View style={styles.screen}>
+      {phoneKeyNotice}
       <View style={styles.searchWrap}>
         <Ionicons name="search" size={18} color={colors.textMuted} />
         <TextInput
@@ -284,6 +300,18 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   empty: { color: colors.text, fontSize: fontSize.lg, fontWeight: "600" },
+  notice: {
+    backgroundColor: colors.errorDim,
+    borderColor: colors.errorLine,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginHorizontal: spacing.sm + spacing.xs,
+    marginTop: spacing.md,
+    gap: spacing.xs,
+  },
+  noticeText: { color: colors.text, fontSize: fontSize.sm, lineHeight: 19 },
+  noticeRetry: { color: colors.accent, fontSize: fontSize.sm, fontWeight: "700" },
   error: { color: colors.error, fontSize: fontSize.md, textAlign: "center" },
   hint: { color: colors.textMuted, fontSize: fontSize.sm, marginTop: spacing.sm },
 });
