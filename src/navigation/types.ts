@@ -57,6 +57,8 @@ export type AgentsStackParamList = {
 /** Profile tab stack — wallet + settings, reachable from every tab. */
 export type ProfileStackParamList = {
   Profile: undefined;
+  /** Sign in with email (the email account). Also opened from the first-run screen. */
+  SignIn: undefined;
   Receive: undefined;
   PhoneData: undefined;
 };

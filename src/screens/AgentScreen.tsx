@@ -10,8 +10,7 @@ import { agentById, AGENTS_COPY } from "../agents/helpers";
 import { ASK_COPY } from "../chat/copy";
 import { checkedChoices, ownedChoices, type AskChoice } from "../chat/picker";
 import { useHistory } from "../hooks/useHistory";
-import { useOwnedAssets } from "../vault/useVault";
-import { useWallet } from "../wallet/useWallet";
+import { useMyItems } from "../account/useMyItems";
 import { colors } from "../theme/colors";
 import type { AgentsStackParamList, RootTabParamList } from "../navigation/types";
 
@@ -27,8 +26,7 @@ export function AgentScreen({ route, navigation }: Props) {
   const agent = agentById(route.params.agent);
   const tabs = useNavigation<NavigationProp<RootTabParamList>>();
   const { records, refresh } = useHistory();
-  const { activeAddress } = useWallet();
-  const { assets } = useOwnedAssets(activeAddress);
+  const { assets } = useMyItems();
 
   useFocusEffect(
     useCallback(() => {

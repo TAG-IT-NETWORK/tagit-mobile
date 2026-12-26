@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, Pressable, StyleSheet, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { ACCOUNT_COPY } from "../account/copy";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
 
@@ -8,6 +9,12 @@ interface Props {
   onCreateEmbedded: () => Promise<unknown>;
   /** WalletConnect path — disabled until a Reown projectId is configured. */
   onConnectExternal?: () => void;
+  /**
+   * Opens email sign-in. When given, it is offered first and the key on this
+   * phone second (SEC-RESET-002 section 13, design step 6). Absent in a build
+   * without email sign-in: the screen is then as it was.
+   */
+  onSignInWithEmail?: () => void;
 }
 
 /**
@@ -15,7 +22,7 @@ interface Props {
  * on-device wallet (embedded EOA → ERC-4337 smart account) and bring-your-own
  * via WalletConnect (Phase 3 follow-up, gated on projectId).
  */
-export function OnboardingScreen({ onCreateEmbedded, onConnectExternal }: Props) {
+export function OnboardingScreen({ onCreateEmbedded, onConnectExternal, onSignInWithEmail }: Props) {
   const [busy, setBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -37,25 +44,60 @@ export function OnboardingScreen({ onCreateEmbedded, onConnectExternal }: Props)
     <View style={styles.container}>
       <Ionicons name="shield-checkmark" size={56} color={colors.primary} />
       <Text style={styles.title}>Welcome to TAG IT</Text>
-      <Text style={styles.subtitle}>
-        My items keeps the things you own. A key kept safely on this phone shows
-        they are yours. Nothing to remember, nothing to pay.
-      </Text>
+      {onSignInWithEmail ? (
+        <>
+          <Text style={styles.subtitle}>{ACCOUNT_COPY.onboarding.subtitle}</Text>
 
-      <Pressable
-        onPress={handleCreate}
-        disabled={busy}
-        style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-      >
-        {busy ? (
-          <ActivityIndicator color={colors.textInverse} />
-        ) : (
-          <>
-            <Ionicons name="add-circle-outline" size={22} color={colors.textInverse} />
-            <Text style={styles.primaryText}>Set up My items</Text>
-          </>
-        )}
-      </Pressable>
+          <Pressable
+            onPress={onSignInWithEmail}
+            disabled={busy}
+            style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Ionicons name="mail-outline" size={22} color={colors.textInverse} />
+            <Text style={styles.primaryText}>{ACCOUNT_COPY.onboarding.withEmail}</Text>
+          </Pressable>
+
+          {/* The same action as before, second in line. */}
+          <Pressable
+            onPress={handleCreate}
+            disabled={busy}
+            style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            {busy ? (
+              <ActivityIndicator color={colors.textSecondary} />
+            ) : (
+              <>
+                <Ionicons name="phone-portrait-outline" size={20} color={colors.textSecondary} />
+                <Text style={styles.secondaryText}>{ACCOUNT_COPY.onboarding.onThisPhone}</Text>
+              </>
+            )}
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <Text style={styles.subtitle}>
+            My items keeps the things you own. A key kept safely on this phone shows
+            they are yours. Nothing to remember, nothing to pay.
+          </Text>
+
+          <Pressable
+            onPress={handleCreate}
+            disabled={busy}
+            style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+          >
+            {busy ? (
+              <ActivityIndicator color={colors.textInverse} />
+            ) : (
+              <>
+                <Ionicons name="add-circle-outline" size={22} color={colors.textInverse} />
+                <Text style={styles.primaryText}>Set up My items</Text>
+              </>
+            )}
+          </Pressable>
+        </>
+      )}
 
       {createError && <Text style={styles.errorText}>{createError}</Text>}
 
