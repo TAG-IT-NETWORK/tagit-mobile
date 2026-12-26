@@ -4,7 +4,7 @@
     "slug": "tagit-mobile",
     "scheme": "oracular",
     "version": "0.1.0",
-    "newArchEnabled": false,
+    "newArchEnabled": true,
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FFFFFF",
