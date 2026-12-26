@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
 import {
   View,
   Text,
@@ -14,7 +14,10 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { useWallet } from "../wallet/useWallet";
-import { useOwnedAssets } from "../vault/useVault";
+import { ACCOUNT_COPY } from "../account/copy";
+import { useEmailAccount } from "../account/session";
+import { useAccountStore } from "../account/store";
+import { useMyItems } from "../account/useMyItems";
 import { availableStates, filterAssets, type StateFilter } from "../vault/filter";
 import { AssetCard } from "../components/AssetCard";
 import { OnboardingScreen } from "./OnboardingScreen";
@@ -22,7 +25,7 @@ import { DEV_OWNER } from "../config/env";
 import { STATE_DISPLAY_NAMES } from "../config/constants";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
-import type { VaultStackParamList } from "../navigation/types";
+import type { RootTabParamList, VaultStackParamList } from "../navigation/types";
 
 type Props = NativeStackScreenProps<VaultStackParamList, "VaultList">;
 
@@ -42,11 +45,14 @@ export function VaultListScreen({ navigation }: Props) {
   // The wallet address is no longer shown here: shoppers see My items, and
   // the address lives in Profile → Developer info.
 
-  // Dev override: query a known holder so the Vault is populated for demos.
-  // Cache-first (META-T38): the persisted per-owner list renders instantly;
-  // refresh() is a background conditional refetch (ETag; 304 = no-op).
-  const queryAddress = DEV_OWNER || activeAddress;
-  const { assets, loading, refreshing, error, refresh } = useOwnedAssets(queryAddress);
+  // The items of this phone's key and, when signed in, of the email account
+  // (src/account/useMyItems; the dev override lives there now). Cache-first
+  // (META-T38): the persisted per-owner list renders instantly; refresh() is
+  // a background conditional refetch (ETag; 304 = no-op).
+  const emailAccount = useEmailAccount();
+  const emailAddress = useAccountStore((s) => s.address);
+  const tabs = useNavigation<NavigationProp<RootTabParamList>>();
+  const { assets, marks, loading, refreshing, error, refresh } = useMyItems();
 
   // Client-side search + state filter over the fetched list.
   const [query, setQuery] = useState("");
@@ -70,7 +76,9 @@ export function VaultListScreen({ navigation }: Props) {
     }, [refresh]),
   );
 
-  if (!activeAddress && !DEV_OWNER) {
+  // A person signed in with email has items to show without a key on this
+  // phone: the first-run screens below are for someone with neither.
+  if (!activeAddress && !emailAddress && !DEV_OWNER) {
     // Keystore read failed: offer retry, never onboarding — "Create my wallet"
     // over an unread existing key would overwrite it permanently.
     if (!restored && status === "error") {
@@ -96,6 +104,11 @@ export function VaultListScreen({ navigation }: Props) {
       <OnboardingScreen
         onCreateEmbedded={createEmbedded}
         onConnectExternal={walletConnectAvailable ? connect : undefined}
+        onSignInWithEmail={
+          emailAccount.available
+            ? () => tabs.navigate("Profile", { screen: "SignIn", initial: false })
+            : undefined
+        }
       />
     );
   }
@@ -205,6 +218,7 @@ export function VaultListScreen({ navigation }: Props) {
         renderItem={({ item }) => (
           <AssetCard
             asset={item}
+            accountLabel={marks ? ACCOUNT_COPY.label[item.account] : undefined}
             onPress={() => navigation.navigate("AssetDetail", { tokenId: item.tokenId })}
           />
         )}

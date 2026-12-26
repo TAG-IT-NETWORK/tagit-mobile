@@ -80,3 +80,16 @@ jobs:
           if [ -n "$hits" ]; then
             echo "Custody surface referenced outside src/wallet/:"; echo "$hits"; exit 1
           fi
+
+      # Sign-in kit import fence (SEC-RESET-002 section 13): the email sign-in
+      # provider's package may be imported by one file under src/, by the
+      # entry file for its polyfill, and named in the bundler config.
+      - name: Sign-in kit import fence
+        run: |
+          hits=$(grep -rlnE "@privy-io/" . \
+            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' \
+            --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=__tests__ 2>/dev/null \
+            | grep -vE '^(\./)?(src/account/session\.tsx|index\.js|metro\.config\.js)$' || true)
+          if [ -n "$hits" ]; then
+            echo "Sign-in kit referenced outside src/account/session.tsx:"; echo "$hits"; exit 1
+          fi

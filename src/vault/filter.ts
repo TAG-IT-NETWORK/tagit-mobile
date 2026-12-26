@@ -37,11 +37,11 @@ export function matchesState(asset: AssetSummary, filter: StateFilter): boolean 
 }
 
 /** Apply both the free-text query and the state chip to the asset list. */
-export function filterAssets(
-  assets: AssetSummary[],
+export function filterAssets<T extends AssetSummary>(
+  assets: T[],
   query: string,
   state: StateFilter,
-): AssetSummary[] {
+): T[] {
   return assets.filter((a) => matchesState(a, state) && matchesQuery(a, query));
 }
 

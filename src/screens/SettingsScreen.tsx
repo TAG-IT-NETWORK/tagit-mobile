@@ -11,12 +11,18 @@ import { haptic } from "../settings/haptic";
 import { useSettings } from "../settings/store";
 import { PROFILE_LINKS } from "../settings/profileLinks";
 import { useChatStore } from "../chat/store";
-import { useOwnedAssets } from "../vault/useVault";
+import { ACCOUNT_COPY } from "../account/copy";
+import { useEmailAccount } from "../account/session";
+import { useAccountStore } from "../account/store";
+import { useMyItems } from "../account/useMyItems";
+import { resetSignIn } from "../account/useSignIn";
 import type { Address } from "viem";
 import { useWallet } from "../wallet/useWallet";
 import { useBalance } from "../wallet/useBalance";
 import { useHistory } from "../hooks/useHistory";
 import { API_URL, VERIFIER_URL, DEV_OWNER } from "../config/env";
+
+const ACCOUNT = ACCOUNT_COPY.profile;
 import { BASE_SEPOLIA_CHAIN_ID } from "../onchain/addresses";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
@@ -102,7 +108,9 @@ export function SettingsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
   const tabs = useNavigation<NavigationProp<RootTabParamList>>();
   const { activeAddress, mode, forget } = useWallet();
-  const { assets } = useOwnedAssets(DEV_OWNER || activeAddress);
+  const { assets } = useMyItems();
+  const emailAccount = useEmailAccount();
+  const emailAddress = useAccountStore((s) => s.address);
   const { records, clear: clearHistory, refresh: refreshHistory } = useHistory();
   const haptics = useSettings((s) => s.haptics);
   const setHaptics = useSettings((s) => s.setHaptics);
@@ -126,6 +134,18 @@ export function SettingsScreen() {
     Alert.alert("Clear Ask conversations?", "This deletes every Ask conversation on this phone.", [
       { text: "Cancel", style: "cancel" },
       { text: "Clear", style: "destructive", onPress: clearChats },
+    ]);
+
+  // Ends the email sign-in on this phone. The key made on this phone is not
+  // part of it and stays where it is.
+  const confirmSignOut = () =>
+    Alert.alert(ACCOUNT.signOutTitle, ACCOUNT.signOutBody, [
+      { text: ACCOUNT.cancel, style: "cancel" },
+      {
+        text: ACCOUNT.signOutConfirm,
+        style: "destructive",
+        onPress: () => void emailAccount.signOut().then(resetSignIn, resetSignIn),
+      },
     ]);
 
   const open = (url: string) => void Linking.openURL(url).catch(() => {});
@@ -153,6 +173,25 @@ export function SettingsScreen() {
             <Text style={styles.statLabel}>{records.length === 1 ? "Check" : "Checks"}</Text>
           </Pressable>
         </View>
+
+        {emailAccount.available ? (
+          <Section title={ACCOUNT.section}>
+            {emailAccount.signedIn ? (
+              <>
+                <Row first icon="mail-outline" label={ACCOUNT.emailRow} value={emailAccount.email ?? ""} />
+                {emailAccount.settingUp ? <Row icon="hourglass-outline" label={ACCOUNT.settingUp} /> : null}
+                <Row icon="log-out-outline" label={ACCOUNT.signOut} destructive onPress={confirmSignOut} />
+              </>
+            ) : (
+              <>
+                <Row first icon="mail-outline" label={ACCOUNT.signIn} onPress={() => navigation.navigate("SignIn")} />
+                <View style={[styles.row, styles.rowBorder]}>
+                  <Text style={styles.accountNote}>{ACCOUNT.signedOutNote}</Text>
+                </View>
+              </>
+            )}
+          </Section>
+        ) : null}
 
         <Section title="Settings">
           <View style={styles.row}>
@@ -196,6 +235,7 @@ export function SettingsScreen() {
         {developer ? (
           <DeveloperInfo
             activeAddress={activeAddress}
+            emailAddress={emailAddress}
             mode={mode}
             forget={forget}
             onReceive={() => navigation.navigate("Receive")}
@@ -212,12 +252,15 @@ export function SettingsScreen() {
 /** For testers: the wallet, the network and the servers this build talks to. */
 function DeveloperInfo({
   activeAddress,
+  emailAddress,
   mode,
   forget,
   onReceive,
   onAgents,
 }: {
   activeAddress: string | null;
+  /** The email account's address, when signed in. Shown in full, for testers. */
+  emailAddress: string | null;
   mode: string | null;
   forget: () => Promise<void> | void;
   onReceive: () => void;
@@ -282,6 +325,17 @@ function DeveloperInfo({
         {activeAddress && <Row icon="trash-outline" label="Forget wallet" destructive onPress={confirmForget} />}
       </Section>
 
+      {emailAddress ? (
+        <Section title="Developer info · email account">
+          <View style={[styles.row, styles.addressBlock]}>
+            <Text style={styles.addressHint}>Full address</Text>
+            <Text style={styles.fullAddress} selectable>
+              {emailAddress}
+            </Text>
+          </View>
+        </Section>
+      ) : null}
+
       <Section title="Developer info · network">
         <Row first icon="link-outline" label="Chain" value={`Base Sepolia (${BASE_SEPOLIA_CHAIN_ID})`} />
         <Row icon="shield-checkmark-outline" label="Verifier" value={host(VERIFIER_URL)} />
@@ -328,6 +382,7 @@ const styles = StyleSheet.create({
   // Label keeps its natural width (never collapses to a char-per-line column);
   // the value fills the rest and truncates in the middle for long URLs.
   rowLabel: { fontSize: fontSize.md, color: colors.text },
+  accountNote: { flex: 1, fontSize: fontSize.sm, color: colors.textMuted, lineHeight: 19 },
   rowRight: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: spacing.xs },
   rowValue: { flexShrink: 1, textAlign: "right", fontSize: fontSize.sm, color: colors.textSecondary, fontFamily: "monospace" },
   stats: { flexDirection: "row", gap: spacing.md },

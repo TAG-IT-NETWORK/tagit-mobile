@@ -16,7 +16,9 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.tagit.network",
-        "EXPO_PUBLIC_VERIFIER_URL": "https://verify.tagit.network"
+        "EXPO_PUBLIC_VERIFIER_URL": "https://verify.tagit.network",
+        "EXPO_PUBLIC_PRIVY_APP_ID": "cmq1cireo006x0bjuiqj59xck",
+        "EXPO_PUBLIC_PRIVY_CLIENT_ID": "client-WY6aEtigouz7B9Q4e7PqLBbNYjQCJu5znYThBDsTP5Ufz"
       }
     },
     "development": {
@@ -29,7 +31,9 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.tagit.network",
-        "EXPO_PUBLIC_VERIFIER_URL": "https://verify.tagit.network"
+        "EXPO_PUBLIC_VERIFIER_URL": "https://verify.tagit.network",
+        "EXPO_PUBLIC_PRIVY_APP_ID": "cmq1cireo006x0bjuiqj59xck",
+        "EXPO_PUBLIC_PRIVY_CLIENT_ID": "client-WY6aEtigouz7B9Q4e7PqLBbNYjQCJu5znYThBDsTP5Ufz"
       }
     },
     "production": {
@@ -41,7 +45,9 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.tagit.network",
-        "EXPO_PUBLIC_VERIFIER_URL": "https://verify.tagit.network"
+        "EXPO_PUBLIC_VERIFIER_URL": "https://verify.tagit.network",
+        "EXPO_PUBLIC_PRIVY_APP_ID": "cmq1cireo006x0bjuiqj59xck",
+        "EXPO_PUBLIC_PRIVY_CLIENT_ID": "client-WY6aEtigouz7B9Q4e7PqLBbNYjQCJu5znYThBDsTP5Ufz"
       }
     }
   },
