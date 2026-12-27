@@ -16,7 +16,10 @@
  *     signed;
  *   - what comes back must be a signature that this very account made over
  *     this very text. Anything else is thrown away;
- *   - a signature that arrives after the person signed out is thrown away.
+ *   - a signature that arrives after the person signed out, or after
+ *     another account signed in, is thrown away;
+ *   - the provider gets a bounded time to answer. After that the request is
+ *     given up, and an answer that comes later is never handed out.
  *
  * No React, no provider code, no request of its own, and nothing is stored.
  * This module cannot send or transfer anything: it can only return a
@@ -35,6 +38,12 @@ interface Offer {
 
 /** The signed-in account's signing handle. Never exported, never stored. */
 let current: Offer | null = null;
+
+/** Counts sign-outs, so a signature asked for before one is not handed out after it. */
+let signOuts = 0;
+
+/** How long the provider may take to answer before the request is given up. */
+export const PROVIDER_WAIT_MS = 60_000;
 
 /**
  * Nobody is signed in, the session is still loading, or the signed-in
@@ -90,6 +99,24 @@ export function offerEmailSigner(address: string, personalSign: PersonalSign): (
 /** Sign-out: the handle leaves at once, whoever offered it. */
 export function withdrawEmailSigner(): void {
   current = null;
+  signOuts += 1;
+}
+
+/** The provider's answer, or a refusal once it has taken too long. */
+function answerInTime(asked: Promise<unknown>): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const tooLong = setTimeout(() => reject(new EmailSignatureError()), PROVIDER_WAIT_MS);
+    asked.then(
+      (answer) => {
+        clearTimeout(tooLong);
+        resolve(answer);
+      },
+      (error) => {
+        clearTimeout(tooLong);
+        reject(error);
+      },
+    );
+  });
 }
 
 /** The account that can sign right now, or null when nobody is signed in. */
@@ -106,10 +133,11 @@ export async function signWithEmailAccount(expected: Address, message: string): 
   if (!isOwnerActionMessage(message)) throw new NotAnOwnerActionError();
   const offer = current;
   if (offer === null || !same(offer.address, expected)) throw new EmailAccountNotReadyError();
+  const signOutsBefore = signOuts;
 
   let answer: unknown;
   try {
-    answer = await offer.personalSign(message);
+    answer = await answerInTime(offer.personalSign(message));
   } catch {
     // The provider's own words are not shown to the person.
     throw new EmailSignatureError();
@@ -126,6 +154,9 @@ export async function signWithEmailAccount(expected: Address, message: string): 
   if (!same(signer, offer.address)) throw new EmailSignatureError();
 
   // Signed out, or signed in as someone else, while the provider was answering.
-  if (current !== offer) throw new EmailAccountNotReadyError();
+  // The same account offered again (the session file does that when the
+  // provider refreshes its own record) is still the same account.
+  const now = current;
+  if (signOuts !== signOutsBefore || now === null || !same(now.address, offer.address)) throw new EmailAccountNotReadyError();
   return signature;
 }

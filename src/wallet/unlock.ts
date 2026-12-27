@@ -75,6 +75,11 @@ export async function confirmPhoneUnlock(reason: string): Promise<void> {
       cancelLabel: "Cancel",
       disableDeviceFallback: false,
       requireConfirmation: true,
+      // Android: whatever unlocks this phone's screen counts, face unlock
+      // included, with the PIN, pattern or password as the way through.
+      // "strong" together with that way through does not work on Android 9
+      // and 10, so it would lock those phones out.
+      biometricsSecurityLevel: "weak",
     });
   } catch {
     throw new UnlockFailedError();

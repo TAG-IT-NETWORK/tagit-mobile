@@ -15,7 +15,8 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return name === "__tests__" ? [] : sourceFiles(path);
-    return /\.(ts|tsx|js|jsx)$/.test(name) ? [path] : [];
+    // Every extension the bundler takes, so a rule cannot be stepped round with an odd one.
+    return /\.(ts|tsx|js|jsx|mjs|cjs)$/.test(name) ? [path] : [];
   });
 }
 
@@ -291,14 +292,19 @@ describe("signing with the email account: the one function that reaches the prov
       "EmailAccountNotReadyError",
       "EmailSignatureError",
       "NotAnOwnerActionError",
+      "PROVIDER_WAIT_MS",
       "PersonalSign",
       "emailSignerAddress",
       "offerEmailSigner",
       "signWithEmailAccount",
       "withdrawEmailSigner",
     ]);
-    expect(count(signing, /\bexport\b/g)).toBe(8);
+    expect(count(signing, /\bexport\b/g)).toBe(9);
     expect(signing).toMatch(/^let current: Offer \| null = null;$/m);
+    expect(signing).toMatch(/^let signOuts = 0;$/m);
+    // A sign-out is counted where the handle is withdrawn, and nowhere else.
+    expect(signing).toMatch(/export function withdrawEmailSigner\(\): void \{\s*current = null;\s*signOuts \+= 1;\s*\}/);
+    expect(count(signing, /signOuts \+= 1|signOuts = |signOuts-|signOuts\+\+/g)).toBe(2);
   });
 
   it("checks the text first, asks the provider once with the text unchanged, and checks what comes back", () => {
@@ -306,11 +312,13 @@ describe("signing with the email account: the one function that reaches the prov
     const steps = places(fn, [
       "if (!isOwnerActionMessage(message)) throw new NotAnOwnerActionError();",
       "if (offer === null || !same(offer.address, expected)) throw new EmailAccountNotReadyError();",
-      "answer = await offer.personalSign(message);",
+      "const signOutsBefore = signOuts;",
+      "answer = await answerInTime(offer.personalSign(message));",
       'if (typeof answer !== "string" || !SIGNATURE.test(answer)) throw new EmailSignatureError();',
       "signer = await recoverMessageAddress({ message, signature });",
       "if (!same(signer, offer.address)) throw new EmailSignatureError();",
-      "if (current !== offer) throw new EmailAccountNotReadyError();",
+      "const now = current;",
+      "if (signOuts !== signOutsBefore || now === null || !same(now.address, offer.address)) throw new EmailAccountNotReadyError();",
       "return signature;",
     ]);
     expect(steps.map((s) => s.times)).toEqual(steps.map(() => 1));
@@ -338,8 +346,13 @@ describe("signing with the email account: the door", () => {
     const hooks = code(HOOKS);
     expect(hooks).toMatch(/if \(phase === "signing" \|\| phase === "submitting"\) return;/);
     expect(hooks).toMatch(
-      /const outcome = await performOwnerAction\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitOwnerAction,\s*now: Date\.now,\s*onPhase: setPhase,\s*\}\);/,
+      /const outcome = await performOwnerAction\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitOwnerAction,\s*now: Date\.now,\s*onPhase: setPhase,\s*stillWanted: \(\) => onScreen\.current,\s*\}\);/,
     );
+    // "Still wanted" means the confirm screen is still there.
+    expect(hooks).toMatch(
+      /const onScreen = useRef\(true\);\s*useEffect\(\(\) => \{\s*onScreen\.current = true;\s*return \(\) => \{\s*onScreen\.current = false;\s*\};\s*\}, \[\]\);/,
+    );
+    expect(count(hooks, /onScreen\.current = /g)).toBe(2);
     expect(hooks).toMatch(
       /if \(outcome\.ok\) \{\s*setResult\(outcome\.view\);\s*setPhase\("done"\);\s*\} else \{\s*setError\(outcome\.error\);\s*setPhase\("error"\);\s*\}/,
     );
@@ -354,7 +367,7 @@ describe("signing with the email account: the door", () => {
     const fn = door.slice(door.indexOf("export async function signOwnerActionMessage"));
     const steps = places(fn, [
       "if (!isOwnerActionMessage(message)) throw new UnscopedMessageError();",
-      'if (signAs === "email") return signAsEmailAccount(expectedSigner, message, authPrompt);',
+      'if (signAs === "email") return signAsEmailAccount(expectedSigner, message, stillWanted);',
       'if (signAs !== "phone") throw new UnknownAccountError();',
       `const pk = await ${phoneKey}(undefined, authPrompt);`,
       "const account = privateKeyToAccount(pk);",
@@ -365,20 +378,31 @@ describe("signing with the email account: the door", () => {
     expect(steps.map((s) => s.at)).toEqual([...steps.map((s) => s.at)].sort((a, b) => a - b));
     // The text check is the first thing the door does.
     expect(fn).toMatch(/\): Promise<Hex> \{\s*if \(!isOwnerActionMessage\(message\)\) throw new UnscopedMessageError\(\);/);
-    expect(fn).toMatch(/signAs: SigningAccount = "phone",\s*\): Promise<Hex> \{/);
+    expect(fn).toMatch(/signAs: SigningAccount = "phone",\s*stillWanted: \(\) => boolean = \(\) => true,\s*\): Promise<Hex> \{/);
   });
 
-  it("for the email account: signed-in account, holder on record, phone unlock, provider, in that order", () => {
+  it("for the email account: one at a time, signed-in account, holder on record, still wanted, phone unlock, provider, in that order", () => {
     const way = door.slice(door.indexOf("async function signAsEmailAccount"), door.indexOf("export async function signOwnerActionMessage"));
     const steps = places(way, [
+      "if (emailConfirmationOpen) throw new ConfirmationOpenError();",
+      "emailConfirmationOpen = true;",
       "const signedIn = emailSignerAddress();",
       "if (signedIn === null || !sameAddress(signedIn, expectedSigner)) throw new EmailAccountNotReadyError();",
       "const tokenId = ownerActionTokenId(message);",
+      "const prompt = promptForMessage(message);",
+      "if (tokenId === null || prompt === null) throw new UnscopedMessageError();",
       "holder = (await readOnChainAsset(tokenId)).owner;",
       'if (typeof holder !== "string" || !sameAddress(holder, signedIn)) throw new ItemNotHeldError();',
-      "await confirmPhoneUnlock(authPrompt);",
-      "return signWithEmailAccount(signedIn, message);",
+      "if (stillWanted() !== true) throw new NoLongerWantedError();",
+      "await confirmPhoneUnlock(prompt);",
+      "return await signWithEmailAccount(signedIn, message);",
+      "emailConfirmationOpen = false;",
     ]);
+    // The request is open from its first line until it ends, however it ends.
+    expect(way).toMatch(/\{\s*if \(emailConfirmationOpen\) throw new ConfirmationOpenError\(\);\s*emailConfirmationOpen = true;\s*try \{/);
+    expect(way).toMatch(/\} finally \{\s*emailConfirmationOpen = false;\s*\}\s*\}\s*$/);
+    expect(count(door, /emailConfirmationOpen = /g)).toBe(3);
+    expect(door).toMatch(/^let emailConfirmationOpen = false;$/m);
     expect(steps.map((s) => s.times)).toEqual(steps.map(() => 1));
     expect(steps.map((s) => s.at)).toEqual([...steps.map((s) => s.at)].sort((a, b) => a - b));
     // One way out with a signature, and it is the last step.
@@ -455,8 +479,14 @@ describe("Manage on an item's page", () => {
     expect(screen).toMatch(/const emailAddress = useAccountStore\(\(s\) => s\.address\);/);
     expect(screen).toMatch(/const owner = addressOf\(account, activeAddress, emailAddress\) as Address \| null;/);
     expect(screen).toMatch(
-      /void run\(\{\s*tokenId,\s*action,\s*params,\s*owner,\s*account,\s*prompt: `\$\{copy\.title\} — item \$\{tokenId\}`,\s*\}\);/,
+      /void run\(\{\s*tokenId,\s*action,\s*params,\s*owner,\s*account,\s*prompt: actionPrompt\(action, tokenId\),\s*\}\);/,
     );
+    // What an action carries comes from the tested builder, for both accounts.
+    expect(screen).toMatch(
+      /const params = useMemo<OwnerActionParams>\(\(\) => actionParams\(action, \{ chip, note, price \}\), \[action, chip, note, price\]\);/,
+    );
+    // Built once, handed to the signer once (route.params is the navigator's, not this).
+    expect(count(screen, /(?<!route\.)\bparams\b/g)).toBe(2);
     expect(count(screen, /\brun\(/g)).toBe(1);
   });
 

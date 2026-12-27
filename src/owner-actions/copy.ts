@@ -1,7 +1,7 @@
 /** Screen copy per owner action — one place, so the panel, the screen and the
  *  navigator title never disagree. */
-import type { OwnerActionKind } from "./message";
-import { RECYCLE_GRACE_HOURS } from "./message";
+import type { OwnerActionKind, OwnerActionParams } from "./message";
+import { RECYCLE_GRACE_HOURS, ownerActionKindOf, ownerActionTokenId } from "./message";
 
 export type ReasonChip = { label: string; value: string };
 
@@ -89,4 +89,48 @@ export function composeReason(chip: string, note: string): string {
   const n = note.trim();
   if (!n) return chip;
   return chip === "other" ? n : `${chip}: ${n}`;
+}
+
+/** What a person filled in on the confirm screen. */
+export interface ActionForm {
+  chip: string;
+  note: string;
+  price: string;
+}
+
+/**
+ * The params sent and signed for an action, from the form. This is all an
+ * action can carry: nothing here names an account, and a retire asks for
+ * nothing but a reason and "self" (the 24-hour wait is the server's, and no
+ * param shortens it).
+ */
+export function actionParams(action: OwnerActionKind, form: ActionForm): OwnerActionParams {
+  switch (action) {
+    case "flag":
+      return { reason: composeReason(form.chip, form.note) };
+    case "recycle":
+      return { reason: composeReason(form.chip, form.note), method: "self" };
+    case "list":
+      return { priceUsdc: form.price.trim() };
+    case "delist":
+      return form.note.trim() ? { reason: form.note.trim() } : {};
+    default:
+      return {};
+  }
+}
+
+/** The line the phone's unlock prompt shows for an action on an item. */
+export function actionPrompt(action: OwnerActionKind, tokenId: string): string {
+  return `${ACTION_COPY[action].title} — item ${tokenId}`;
+}
+
+/**
+ * The same line, built from a message that is about to be signed, so the
+ * prompt names what is signed and not what a screen says. Null for text that
+ * is not an owner-action message.
+ */
+export function promptForMessage(message: string): string | null {
+  const action = ownerActionKindOf(message);
+  const tokenId = ownerActionTokenId(message);
+  return action === null || tokenId === null ? null : actionPrompt(action, tokenId);
 }

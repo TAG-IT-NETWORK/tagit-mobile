@@ -76,10 +76,17 @@ export function isOwnerActionMessage(message: string): boolean {
 }
 
 /**
- * The item a message is about, read from the message itself. Null for any
- * text that is not an owner-action message. Used where a check must follow
- * what is about to be signed, and not what a screen says it is.
+ * The action a message asks for, read from the message itself. Null for any
+ * text that is not an owner-action message. Used where a check or a prompt
+ * must follow what is about to be signed, and not what a screen says it is.
  */
+export function ownerActionKindOf(message: string): OwnerActionKind | null {
+  if (!isOwnerActionMessage(message)) return null;
+  const line = message.split("\n")[2];
+  return OWNER_ACTIONS.find((a) => line === `action: ${a}`) ?? null;
+}
+
+/** The item a message is about, read the same way. */
 export function ownerActionTokenId(message: string): string | null {
   if (!isOwnerActionMessage(message)) return null;
   return message.split("\n")[1].slice("token: ".length);

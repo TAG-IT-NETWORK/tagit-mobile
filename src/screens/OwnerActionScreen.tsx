@@ -5,11 +5,12 @@
  * submits it to tagit-services, which verifies ownerOf on-chain and executes
  * through the relayer.
  *
- * Two accounts can sign, and the phone asks for Face ID, fingerprint or
- * passcode for both: the key made on this phone (the prompt comes with
- * reading the key), and the email account (SEC-RESET-002 section 13, flow B:
- * the prompt is asked for before the sign-in provider signs). Which one is
- * in the route; anything but "email" means this phone's.
+ * Two accounts can sign: the key made on this phone (its prompt comes with
+ * reading the key, on a phone that had Face ID or fingerprint set up when
+ * the key was made), and the email account (SEC-RESET-002 section 13, flow
+ * B: the phone is asked to unlock every time, before the sign-in provider
+ * signs). Which one is in the route; anything but "email" means this
+ * phone's.
  */
 import React, { useMemo, useState } from "react";
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, ActivityIndicator } from "react-native";
@@ -21,7 +22,7 @@ import { useAccountStore } from "../account/store";
 import { addressOf, type AccountKind } from "../account/accounts";
 import { ACCOUNT_COPY } from "../account/copy";
 import { useOwnerAction } from "../owner-actions/hooks";
-import { ACTION_COPY, composeReason } from "../owner-actions/copy";
+import { ACTION_COPY, actionParams, actionPrompt } from "../owner-actions/copy";
 import { PRICE_RE, RECYCLE_GRACE_HOURS, type OwnerActionParams } from "../owner-actions/message";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
@@ -50,20 +51,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
   const [price, setPrice] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
 
-  const params = useMemo<OwnerActionParams>(() => {
-    switch (action) {
-      case "flag":
-        return { reason: composeReason(chip, note) };
-      case "recycle":
-        return { reason: composeReason(chip, note), method: "self" };
-      case "list":
-        return { priceUsdc: price.trim() };
-      case "delist":
-        return note.trim() ? { reason: note.trim() } : {};
-      default:
-        return {};
-    }
-  }, [action, chip, note, price]);
+  const params = useMemo<OwnerActionParams>(() => actionParams(action, { chip, note, price }), [action, chip, note, price]);
 
   if (!owner) {
     return (
@@ -92,7 +80,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
       params,
       owner,
       account,
-      prompt: `${copy.title} — item ${tokenId}`,
+      prompt: actionPrompt(action, tokenId),
     });
   };
 

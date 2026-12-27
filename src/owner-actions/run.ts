@@ -27,9 +27,11 @@ export interface OwnerActionInput {
 }
 
 export interface OwnerActionSteps {
-  sign: (owner: Address, message: string, prompt: string, account: AccountKind) => Promise<string>;
+  sign: (owner: Address, message: string, prompt: string, account: AccountKind, stillWanted: () => boolean) => Promise<string>;
   submit: (request: SubmitOwnerActionRequest) => Promise<OwnerActionView>;
   now: () => number;
+  /** False once the person has left the confirm screen. Asked by the signer before the phone's prompt. */
+  stillWanted: () => boolean;
   onPhase: (phase: "signing" | "submitting") => void;
 }
 
@@ -50,6 +52,8 @@ const FRIENDLY = new Set([
   "UnlockCancelledError",
   "NoScreenLockError",
   "UnlockFailedError",
+  "ConfirmationOpenError",
+  "NoLongerWantedError",
   "EmailAccountNotReadyError",
   "EmailSignatureError",
   "NotAnOwnerActionError",
@@ -80,7 +84,7 @@ export async function performOwnerAction(input: OwnerActionInput, steps: OwnerAc
   const message = ownerActionMessage(input.tokenId, input.action, input.params, timestamp);
   let signature: string;
   try {
-    signature = await steps.sign(input.owner, message, input.prompt, input.account);
+    signature = await steps.sign(input.owner, message, input.prompt, input.account, steps.stillWanted);
   } catch (e) {
     return { ok: false, error: friendlyError(e) };
   }

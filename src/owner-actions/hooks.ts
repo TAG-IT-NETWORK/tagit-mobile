@@ -5,7 +5,7 @@
  *   useOwnerActionsFeed(token, owner) this owner's actions + pending recycle
  *   useSaleState(token)              listed / not listed
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchOwnerActions, fetchSaleState, submitOwnerAction, type OwnerActionView } from "./api";
 import { performOwnerAction, type OwnerActionInput } from "./run";
 import type { SaleState } from "./rules";
@@ -17,6 +17,15 @@ export function useOwnerAction() {
   const [phase, setPhase] = useState<OwnerActionPhase>("idle");
   const [result, setResult] = useState<OwnerActionView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The confirm screen is on screen. Once it is gone, a request that has not
+  // reached the phone's prompt yet is dropped by the signer.
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
 
   const run = useCallback(
     async (input: OwnerActionInput) => {
@@ -29,6 +38,7 @@ export function useOwnerAction() {
         submit: submitOwnerAction,
         now: Date.now,
         onPhase: setPhase,
+        stillWanted: () => onScreen.current,
       });
       if (outcome.ok) {
         setResult(outcome.view);

@@ -74,7 +74,13 @@ export function signOutSettled(): void {
   if (useAccountStore.getState().signOutPending) useAccountStore.getState().setSignOutPending(false);
 }
 
-/** A new sign-in that failed while a sign-out was still waiting: keep waiting. */
+/**
+ * A new sign-in that failed while a sign-out was still waiting: keep waiting,
+ * exactly as after Sign out was pressed. While the code was being checked the
+ * old session may have shown through, so its address and its way to sign are
+ * taken off the phone again.
+ */
 export function signOutStillPending(): void {
   useAccountStore.getState().setSignOutPending(true);
+  forgetAddress();
 }

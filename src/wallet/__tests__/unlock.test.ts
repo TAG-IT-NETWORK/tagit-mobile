@@ -68,6 +68,7 @@ describe("asking the phone", () => {
       cancelLabel: "Cancel",
       disableDeviceFallback: false,
       requireConfirmation: true,
+      biometricsSecurityLevel: "weak",
     });
   });
 

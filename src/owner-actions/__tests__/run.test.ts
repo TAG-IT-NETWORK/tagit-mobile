@@ -6,8 +6,15 @@
  */
 import type { Address } from "viem";
 import { submitOwnerAction, type OwnerActionView, type SubmitOwnerActionRequest } from "../api";
-import { ACTION_COPY } from "../copy";
-import { OWNER_ACTIONS, RECYCLE_GRACE_HOURS, isOwnerActionMessage, ownerActionMessage, ownerActionTokenId } from "../message";
+import { ACTION_COPY, actionParams, actionPrompt, promptForMessage } from "../copy";
+import {
+  OWNER_ACTIONS,
+  RECYCLE_GRACE_HOURS,
+  isOwnerActionMessage,
+  ownerActionKindOf,
+  ownerActionMessage,
+  ownerActionTokenId,
+} from "../message";
 import { STATE, availableActions } from "../rules";
 import { GENERIC_ERROR, friendlyError, performOwnerAction, type OwnerActionInput } from "../run";
 
@@ -40,11 +47,13 @@ const input = (over: Partial<OwnerActionInput> = {}): OwnerActionInput => ({
   ...over,
 });
 
+const stillWanted = () => true;
+
 function steps(over: { sign?: jest.Mock; submit?: jest.Mock } = {}) {
   const phases: string[] = [];
   const sign = over.sign ?? jest.fn(async () => SIGNATURE);
   const submit = over.submit ?? jest.fn(async (_request: SubmitOwnerActionRequest) => view());
-  return { sign, submit, phases, all: { sign, submit, now: () => NOW, onPhase: (p: string) => void phases.push(p) } };
+  return { sign, submit, phases, all: { sign, submit, now: () => NOW, onPhase: (p: string) => void phases.push(p), stillWanted } };
 }
 
 /** An error as the signing door throws it: a named class with words for the person. */
@@ -61,7 +70,7 @@ describe("an owner action", () => {
 
     const message = ownerActionMessage("62", "flag", { reason: "lost" }, NOW);
     expect(s.sign).toHaveBeenCalledTimes(1);
-    expect(s.sign).toHaveBeenCalledWith(EMAIL, message, "Report lost or stolen — item 62", "email");
+    expect(s.sign).toHaveBeenCalledWith(EMAIL, message, "Report lost or stolen — item 62", "email", stillWanted);
     expect(s.submit).toHaveBeenCalledTimes(1);
     expect(s.submit).toHaveBeenCalledWith({
       tokenId: "62",
@@ -113,6 +122,8 @@ describe("no signature, nothing sent", () => {
     ["the unlock failed", named("UnlockFailedError", "This phone couldn't confirm it's you.")],
     ["the email account does not hold the item", named("ItemNotHeldError", "Your email account doesn't hold this item.")],
     ["nobody is signed in", named("EmailAccountNotReadyError", "Your email account isn't ready on this phone.")],
+    ["another confirmation is open", named("ConfirmationOpenError", "Another confirmation is still open on this phone.")],
+    ["the person left the screen", named("NoLongerWantedError", "You left before confirming, so nothing was changed.")],
     ["the text was refused", named("UnscopedMessageError", "Refusing to sign: not a TAG IT owner-action message.")],
   ])("%s", async (_name, refusal) => {
     const s = steps({ sign: jest.fn(async () => Promise.reject(refusal)) });
@@ -157,6 +168,8 @@ describe("what the person is told when it fails", () => {
       "UnlockCancelledError",
       "NoScreenLockError",
       "UnlockFailedError",
+      "ConfirmationOpenError",
+      "NoLongerWantedError",
       "EmailAccountNotReadyError",
       "EmailSignatureError",
       "NotAnOwnerActionError",
@@ -215,6 +228,7 @@ describe("retire still waits 24 hours, whichever account signs", () => {
           submit: submitOwnerAction,
           now: () => NOW,
           onPhase: () => undefined,
+          stillWanted,
         });
       }
     } finally {
@@ -236,6 +250,78 @@ describe("retire still waits 24 hours, whichever account signs", () => {
 
   it("has no action that sends or transfers an item", () => {
     expect([...OWNER_ACTIONS]).toEqual(["flag", "list", "delist", "recycle", "cancel-recycle"]);
+  });
+});
+
+describe("what an action carries, from what the person filled in", () => {
+  const form = { chip: "end of life", note: "", price: "" };
+
+  it("a retire asks for a reason and nothing that could shorten the wait", () => {
+    expect(actionParams("recycle", form)).toEqual({ reason: "end of life", method: "self" });
+    expect(Object.keys(actionParams("recycle", { chip: "other", note: "broke in half", price: "99" })).sort()).toEqual(["method", "reason"]);
+    expect(actionParams("recycle", { chip: "damaged beyond repair", note: "  cracked  ", price: "" })).toEqual({
+      reason: "damaged beyond repair: cracked",
+      method: "self",
+    });
+  });
+
+  it("cancelling a retire carries nothing", () => {
+    expect(actionParams("cancel-recycle", { chip: "x", note: "y", price: "1" })).toEqual({});
+  });
+
+  it("a report carries the reason, a listing the price, taking off sale an optional reason", () => {
+    expect(actionParams("flag", { chip: "stolen", note: "Taken from my car", price: "" })).toEqual({ reason: "stolen: Taken from my car" });
+    expect(actionParams("flag", { chip: "other", note: "left on a train", price: "" })).toEqual({ reason: "left on a train" });
+    expect(actionParams("list", { chip: "", note: "ignored", price: " 25.00 " })).toEqual({ priceUsdc: "25.00" });
+    expect(actionParams("delist", { chip: "", note: "  ", price: "" })).toEqual({});
+    expect(actionParams("delist", { chip: "", note: " changed my mind ", price: "" })).toEqual({ reason: "changed my mind" });
+  });
+
+  it("never names an account, whatever the action", () => {
+    for (const action of OWNER_ACTIONS) {
+      const keys = Object.keys(actionParams(action, { chip: "other", note: "note", price: "1" }));
+      for (const key of keys) expect(["reason", "method", "priceUsdc"]).toContain(key);
+    }
+  });
+});
+
+describe("the line the phone's unlock prompt shows", () => {
+  it("names the action and the item", () => {
+    expect(actionPrompt("flag", "62")).toBe("Report lost or stolen — item 62");
+    expect(actionPrompt("recycle", "58")).toBe("Recycle — item 58");
+    expect(actionPrompt("cancel-recycle", "58")).toBe("Cancel recycling — item 58");
+  });
+
+  it("built from a message, names what that message asks for", () => {
+    for (const action of OWNER_ACTIONS) {
+      const message = ownerActionMessage("62", action, {}, NOW);
+      expect(ownerActionKindOf(message)).toBe(action);
+      expect(promptForMessage(message)).toBe(actionPrompt(action, "62"));
+    }
+    expect(promptForMessage(ownerActionMessage(7n, "list", { priceUsdc: "25" }, NOW))).toBe("List for sale — item 7");
+  });
+
+  it("is nothing for text that is not an owner-action message", () => {
+    expect(promptForMessage("Sign in to Example\nnonce: 1")).toBeNull();
+    expect(ownerActionKindOf("TAG IT owner action\ntoken: 62\naction: transfer\nparams-sha256: none\nts: 1")).toBeNull();
+    expect(promptForMessage("TAG IT owner action\ntoken: 62\naction: transfer\nparams-sha256: none\nts: 1")).toBeNull();
+    expect(ownerActionKindOf("")).toBeNull();
+  });
+});
+
+describe("a request the person walked away from", () => {
+  it("is handed to the signer with the way to ask whether it is still wanted", async () => {
+    const s = steps();
+    const gone = () => false;
+    await performOwnerAction(input(), { ...s.all, stillWanted: gone });
+    expect(s.sign.mock.calls[0][4]).toBe(gone);
+  });
+
+  it("is not sent when the signer drops it", async () => {
+    const s = steps({ sign: jest.fn(async () => Promise.reject(named("NoLongerWantedError", "You left before confirming, so nothing was changed."))) });
+    const outcome = await performOwnerAction(input(), s.all);
+    expect(s.submit).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ ok: false, error: "You left before confirming, so nothing was changed." });
   });
 });
 

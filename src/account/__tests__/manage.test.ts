@@ -25,7 +25,7 @@ jest.mock("@react-native-async-storage/async-storage", () => {
 
 import { accountHolding, addressOf } from "../accounts";
 import { ACCOUNT_COPY } from "../copy";
-import { beginSignOut, forgetAddress, keepAddress, signOutSettled } from "../kept";
+import { beginSignOut, forgetAddress, keepAddress, signOutSettled, signOutStillPending } from "../kept";
 import { signingWallet } from "../rules";
 import { emailSignerAddress, offerEmailSigner, withdrawEmailSigner } from "../signing";
 import { useAccountStore } from "../store";
@@ -159,6 +159,19 @@ describe("sign-out and the way to sign", () => {
     expect(useAccountStore.getState().address).toBeNull();
     forgetAddress();
     expect(emailSignerAddress()).toBeNull();
+  });
+
+  it("a new sign-in that fails while a sign-out was waiting leaves things as after Sign out", () => {
+    // While the code was being checked the old session showed through:
+    // its address was kept again and its way to sign offered again.
+    beginSignOut();
+    signOutSettled();
+    keepAddress(EMAIL);
+    offerEmailSigner(EMAIL, provider);
+
+    signOutStillPending();
+    expect(emailSignerAddress()).toBeNull();
+    expect(useAccountStore.getState()).toMatchObject({ address: null, signOutPending: true });
   });
 
   it("keeping an address does not by itself bring a way to sign", () => {

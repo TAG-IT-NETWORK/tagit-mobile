@@ -72,10 +72,12 @@ describe("the app that gets built", () => {
     ]);
   });
 
-  it("gives the iPhone a reason to show for Face ID, without which the unlock prompt would not use it", () => {
+  it("gives the iPhone a reason to show for Face ID, in plain words", () => {
+    // Without a reason the unlock prompt would not use Face ID. A person who
+    // only signed in with email sees this line the first time the phone asks.
     const reason = config.ios?.infoPlist?.NSFaceIDUsageDescription;
-    expect(typeof reason).toBe("string");
-    expect((reason as string).length).toBeGreaterThan(10);
+    expect(reason).toBe("TAG IT uses Face ID to confirm it's you before a change to your items.");
+    expect(reason).not.toMatch(/\b(wallet|transactions?|token|chain|crypto|key)\b/i);
   });
 
   it("is the app the sign-in provider was told about", () => {

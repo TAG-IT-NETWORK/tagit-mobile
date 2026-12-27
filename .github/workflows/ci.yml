@@ -74,7 +74,7 @@ jobs:
       - name: Custody import fence
         run: |
           hits=$(grep -rlnE "getSigningKey|secureKeyStore|expo-secure-store" . \
-            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' \
+            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.mjs' --include='*.cjs' \
             --exclude-dir=node_modules --exclude-dir=.git 2>/dev/null \
             | grep -vE '^(\./)?src/wallet/' || true)
           if [ -n "$hits" ]; then
@@ -87,7 +87,7 @@ jobs:
       - name: Sign-in kit import fence
         run: |
           hits=$(grep -rlnE "@privy-io/" . \
-            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' \
+            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.mjs' --include='*.cjs' \
             --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=__tests__ 2>/dev/null \
             | grep -vE '^(\./)?(src/account/session\.tsx|metro\.config\.js)$' || true)
           if [ -n "$hits" ]; then
@@ -108,7 +108,7 @@ jobs:
           fail=0
           only_in() {
             hits=$(grep -rlnE "$1" . \
-              --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' \
+              --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.mjs' --include='*.cjs' \
               --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=__tests__ 2>/dev/null \
               | grep -vE "^(\./)?($2)$" || true)
             if [ -n "$hits" ]; then

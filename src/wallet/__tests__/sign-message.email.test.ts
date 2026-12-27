@@ -17,8 +17,10 @@ import { authenticateAsync } from "expo-local-authentication";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { verifyMessage, zeroAddress, type Address } from "viem";
 import {
+  ConfirmationOpenError,
   HolderCheckFailedError,
   ItemNotHeldError,
+  NoLongerWantedError,
   UnknownAccountError,
   UnscopedMessageError,
   signOwnerActionMessage,
@@ -57,6 +59,10 @@ const provider = jest.fn();
 
 /** What happened, in order. */
 let order: string[] = [];
+
+/** Lets everything that can run now, run. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const RETIRE = ownerActionMessage("58", "recycle", { reason: "end of life", method: "self" }, TS);
 
 function holderIs(address: Address) {
   holderRead.mockImplementation(async () => {
@@ -303,6 +309,181 @@ describe("which account signs", () => {
   });
 });
 
+describe("one confirmation at a time", () => {
+  it("a second request while the first is checking the holder is refused, and the one prompt is the first request's", async () => {
+    let answerHolder: (answer: unknown) => void = () => undefined;
+    holderRead.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          order.push("holder");
+          answerHolder = resolve;
+        }),
+    );
+    const first = signOwnerActionMessage(EMAIL, MSG, "x", "email");
+    await settle();
+
+    // The person starts a retire while the report is still being checked.
+    await expect(signOwnerActionMessage(EMAIL, RETIRE, "x", "email")).rejects.toBeInstanceOf(ConfirmationOpenError);
+    expect(order).toEqual(["holder"]);
+    expect(unlock).not.toHaveBeenCalled();
+
+    answerHolder({ owner: EMAIL, stateCode: 4 });
+    const signature = await first;
+    expect(unlock).toHaveBeenCalledTimes(1);
+    expect(unlock.mock.calls[0][0].promptMessage).toBe("Report lost or stolen — item 55");
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(provider).toHaveBeenCalledWith(MSG);
+    await expect(verifyMessage({ address: EMAIL, message: MSG, signature })).resolves.toBe(true);
+    await expect(verifyMessage({ address: EMAIL, message: RETIRE, signature })).resolves.toBe(false);
+  });
+
+  it("also while the phone's prompt is open", async () => {
+    let answerPhone: (answer: unknown) => void = () => undefined;
+    unlock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          order.push("unlock");
+          answerPhone = resolve;
+        }),
+    );
+    const first = signOwnerActionMessage(EMAIL, MSG, "x", "email");
+    await settle();
+    expect(order).toEqual(["holder", "unlock"]);
+
+    await expect(signOwnerActionMessage(EMAIL, RETIRE, "x", "email")).rejects.toBeInstanceOf(ConfirmationOpenError);
+    expect(unlock).toHaveBeenCalledTimes(1);
+
+    answerPhone({ success: true });
+    await first;
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(provider).toHaveBeenCalledWith(MSG);
+  });
+
+  it("and while the provider is answering", async () => {
+    let answerProvider: (answer: unknown) => void = () => undefined;
+    provider.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          order.push("provider");
+          answerProvider = resolve;
+        }),
+    );
+    const first = signOwnerActionMessage(EMAIL, MSG, "x", "email");
+    await settle();
+    expect(order).toEqual(["holder", "unlock", "provider"]);
+
+    await expect(signOwnerActionMessage(EMAIL, RETIRE, "x", "email")).rejects.toBeInstanceOf(ConfirmationOpenError);
+    expect(order).toEqual(["holder", "unlock", "provider"]);
+
+    answerProvider(await emailKey.signMessage({ message: MSG }));
+    await first;
+  });
+
+  const endings: Array<[string, () => void, (new () => Error) | null]> = [
+    ["a signature", () => undefined, null],
+    ["a cancel", () => phoneAnswers({ success: false, error: "user_cancel" }), UnlockCancelledError],
+    ["an item it does not hold", () => holderIs(STRANGER), ItemNotHeldError],
+    ["a holder that could not be read", () => void holderRead.mockRejectedValueOnce(new Error("rpc down")), HolderCheckFailedError],
+    ["nobody signed in", () => withdrawEmailSigner(), EmailAccountNotReadyError],
+    ["a provider that failed", () => void provider.mockRejectedValueOnce(new Error("x")), EmailSignatureError],
+    ["a person who left", () => undefined, NoLongerWantedError],
+  ];
+
+  it.each(endings)("the next request goes through after the first ended with %s", async (_name, arrange, refusal) => {
+    arrange();
+    const first = signOwnerActionMessage(EMAIL, MSG, "x", "email", () => refusal !== NoLongerWantedError);
+    if (refusal === null) await first;
+    else await expect(first).rejects.toBeInstanceOf(refusal);
+
+    withdrawEmailSigner();
+    offerEmailSigner(EMAIL, provider);
+    holderIs(EMAIL);
+    phoneAnswers({ success: true });
+    const signature = await signOwnerActionMessage(EMAIL, RETIRE, "x", "email");
+    await expect(verifyMessage({ address: EMAIL, message: RETIRE, signature })).resolves.toBe(true);
+  });
+
+  it("does not hold up this phone's account", async () => {
+    let answerHolder: (answer: unknown) => void = () => undefined;
+    holderRead.mockImplementationOnce(() => new Promise((resolve) => (answerHolder = resolve)));
+    const first = signOwnerActionMessage(EMAIL, MSG, "x", "email");
+    await settle();
+    const signature = await signOwnerActionMessage(PHONE, MSG, "Confirm", "phone");
+    await expect(verifyMessage({ address: PHONE, message: MSG, signature })).resolves.toBe(true);
+    answerHolder({ owner: EMAIL, stateCode: 4 });
+    await first;
+  });
+});
+
+describe("a request the person walked away from", () => {
+  it("is dropped before the phone is asked: no prompt, no signature", async () => {
+    await expect(signOwnerActionMessage(EMAIL, MSG, "x", "email", () => false)).rejects.toBeInstanceOf(NoLongerWantedError);
+    expect(order).toEqual(["holder"]);
+    expect(unlock).not.toHaveBeenCalled();
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("is asked about once, after the holder check and right before the prompt", async () => {
+    const wanted = jest.fn(() => {
+      order.push("wanted?");
+      return true;
+    });
+    await signOwnerActionMessage(EMAIL, MSG, "x", "email", wanted);
+    expect(order).toEqual(["holder", "wanted?", "unlock", "provider"]);
+    expect(wanted).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, undefined, null, 0, "", "yes", 1])("anything but a plain yes drops it: %j", async (answer) => {
+    await expect(signOwnerActionMessage(EMAIL, MSG, "x", "email", (() => answer) as () => boolean)).rejects.toBeInstanceOf(
+      NoLongerWantedError,
+    );
+    expect(unlock).not.toHaveBeenCalled();
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("left out, the request counts as wanted", async () => {
+    await signOwnerActionMessage(EMAIL, MSG, "x", "email");
+    expect(order).toEqual(["holder", "unlock", "provider"]);
+  });
+
+  it("is not asked for this phone's account, whose prompt comes with reading its key", async () => {
+    const wanted = jest.fn(() => false);
+    await signOwnerActionMessage(PHONE, MSG, "Confirm", "phone", wanted);
+    expect(wanted).not.toHaveBeenCalled();
+    expect(order).toEqual(["phone-key"]);
+  });
+});
+
+describe("what the phone's prompt says", () => {
+  it("is built from the text that is signed, whatever the caller passes", async () => {
+    await signOwnerActionMessage(EMAIL, RETIRE, "Report lost or stolen — item 55", "email");
+    expect(unlock).toHaveBeenCalledTimes(1);
+    expect(unlock.mock.calls[0][0].promptMessage).toBe("Recycle — item 58");
+    expect(holderRead).toHaveBeenCalledWith("58");
+    expect(provider).toHaveBeenCalledWith(RETIRE);
+  });
+
+  it("names the action and the item for each of the five actions", async () => {
+    const said: string[] = [];
+    for (const action of ["flag", "list", "delist", "recycle", "cancel-recycle"] as const) {
+      await signOwnerActionMessage(EMAIL, ownerActionMessage("7", action, {}, TS), "", "email");
+      said.push(unlock.mock.calls[unlock.mock.calls.length - 1][0].promptMessage);
+    }
+    expect(said).toEqual([
+      "Report lost or stolen — item 7",
+      "List for sale — item 7",
+      "Remove from sale — item 7",
+      "Recycle — item 7",
+      "Cancel recycling — item 7",
+    ]);
+  });
+
+  it("for this phone's account is still the caller's line, handed to the key's own prompt", async () => {
+    await signOwnerActionMessage(PHONE, MSG, "Recycle — asset #55", "phone");
+    expect(phoneKey).toHaveBeenCalledWith(undefined, "Recycle — asset #55");
+  });
+});
+
 describe("retire", () => {
   it("is signed like every other action: same door, same unlock, the server's text", async () => {
     const retire = ownerActionMessage("58", "recycle", undefined, TS);
@@ -326,7 +507,13 @@ describe("retire", () => {
 describe("the words a person may see", () => {
   it("are plain, and each says nothing was changed", () => {
     const banned = /\b(nfc|chip|token|wallet|scan|mint|blockchain|on-?chain|crypto|nft|usdc|erc|gas|seed|private key|registry|signature)\b/i;
-    for (const error of [new UnknownAccountError(), new ItemNotHeldError(), new HolderCheckFailedError()]) {
+    for (const error of [
+      new UnknownAccountError(),
+      new ItemNotHeldError(),
+      new HolderCheckFailedError(),
+      new ConfirmationOpenError(),
+      new NoLongerWantedError(),
+    ]) {
       expect(error.message).not.toMatch(banned);
       expect(error.message).toMatch(/nothing was changed/i);
     }

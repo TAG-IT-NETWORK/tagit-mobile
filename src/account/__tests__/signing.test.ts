@@ -12,6 +12,7 @@ import {
   EmailAccountNotReadyError,
   EmailSignatureError,
   NotAnOwnerActionError,
+  PROVIDER_WAIT_MS,
   emailSignerAddress,
   offerEmailSigner,
   signWithEmailAccount,
@@ -174,6 +175,77 @@ describe("sign-out", () => {
       return signature;
     });
     await expect(signWithEmailAccount(EMAIL, MSG)).rejects.toBeInstanceOf(EmailAccountNotReadyError);
+  });
+});
+
+describe("the same account offered again while the provider is answering", () => {
+  it("is still the same account: the signature is kept", async () => {
+    // The session file offers again whenever the provider refreshes its own record.
+    provider.mockImplementation(async (text: string) => {
+      const signature = await key.signMessage({ message: text });
+      takeBack();
+      offerEmailSigner(EMAIL, provider);
+      return signature;
+    });
+    const signature = await signWithEmailAccount(EMAIL, MSG);
+    await expect(verifyMessage({ address: EMAIL, message: MSG, signature })).resolves.toBe(true);
+  });
+
+  it("but not across a sign-out, even when the same person signs in again", async () => {
+    provider.mockImplementation(async (text: string) => {
+      const signature = await key.signMessage({ message: text });
+      withdrawEmailSigner();
+      offerEmailSigner(EMAIL, provider);
+      return signature;
+    });
+    await expect(signWithEmailAccount(EMAIL, MSG)).rejects.toBeInstanceOf(EmailAccountNotReadyError);
+  });
+
+  it("and not when the offer was taken back and none came after it", async () => {
+    provider.mockImplementation(async (text: string) => {
+      const signature = await key.signMessage({ message: text });
+      takeBack();
+      return signature;
+    });
+    await expect(signWithEmailAccount(EMAIL, MSG)).rejects.toBeInstanceOf(EmailAccountNotReadyError);
+  });
+});
+
+describe("a provider that does not answer", () => {
+  afterEach(() => jest.useRealTimers());
+
+  it("is given a bounded time, then the request is given up", async () => {
+    jest.useFakeTimers();
+    provider.mockImplementation(() => new Promise(() => undefined));
+    const asked = signWithEmailAccount(EMAIL, MSG);
+    const refused = expect(asked).rejects.toBeInstanceOf(EmailSignatureError);
+    await jest.advanceTimersByTimeAsync(PROVIDER_WAIT_MS - 1);
+    let settled = false;
+    void asked.catch(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    await refused;
+    expect(PROVIDER_WAIT_MS).toBe(60_000);
+  });
+
+  it("an answer that comes after that is never handed out", async () => {
+    jest.useFakeTimers();
+    let answer: (signature: unknown) => void = () => undefined;
+    provider.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const asked = signWithEmailAccount(EMAIL, MSG);
+    const refused = expect(asked).rejects.toBeInstanceOf(EmailSignatureError);
+    await jest.advanceTimersByTimeAsync(PROVIDER_WAIT_MS);
+    await refused;
+    answer(await key.signMessage({ message: MSG }));
+    await expect(asked).rejects.toBeInstanceOf(EmailSignatureError);
+  });
+
+  it("an answer in time leaves no timer running", async () => {
+    jest.useFakeTimers();
+    const signature = await signWithEmailAccount(EMAIL, MSG);
+    expect(jest.getTimerCount()).toBe(0);
+    await expect(verifyMessage({ address: EMAIL, message: MSG, signature })).resolves.toBe(true);
   });
 });
 
