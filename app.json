@@ -69,7 +69,8 @@
         {
           "faceIDPermission": "TAG IT uses Face ID to authorize transactions from your wallet."
         }
-      ]
+      ],
+      "./plugins/without-apple-sign-in"
     ],
     "extra": {
       "eas": {

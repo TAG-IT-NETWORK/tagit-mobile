@@ -10,6 +10,8 @@ interface Props {
   /** Summary row; may additionally carry a price block (detail-shaped rows). */
   asset: PricedAsset;
   onPress: () => void;
+  /** "This phone" or "Email account": shown when the person has both. */
+  accountLabel?: string;
 }
 
 /**
@@ -17,7 +19,7 @@ interface Props {
  * placeholder, or the cube fallback), title, lifecycle badge, and a
  * "Listed · $xx.xx" badge when the asset is listed with a display price.
  */
-export function AssetCard({ asset, onPress }: Props) {
+export function AssetCard({ asset, onPress, accountLabel }: Props) {
   const badgeColor = stateColor(asset.stateCode);
   const listedLabel = listedBadgeLabel(asset);
   return (
@@ -49,6 +51,11 @@ export function AssetCard({ asset, onPress }: Props) {
         <View style={styles.listedBadge}>
           <Text style={styles.listedText}>{listedLabel}</Text>
         </View>
+      ) : null}
+      {accountLabel ? (
+        <Text style={styles.accountLabel} numberOfLines={1}>
+          {accountLabel}
+        </Text>
       ) : null}
     </Pressable>
   );
@@ -101,4 +108,5 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   listedText: { color: colors.success, fontSize: fontSize.xs, fontWeight: "700" },
+  accountLabel: { color: colors.textMuted, fontSize: fontSize.xs, marginTop: spacing.xs },
 });

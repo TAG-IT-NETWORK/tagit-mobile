@@ -12,8 +12,7 @@ import { ASK_COPY } from "../chat/copy";
 import { checkedChoices, ownedChoices } from "../chat/picker";
 import { ItemChoices } from "../components/ItemChoices";
 import { useHistory } from "../hooks/useHistory";
-import { useOwnedAssets } from "../vault/useVault";
-import { useWallet } from "../wallet/useWallet";
+import { useMyItems } from "../account/useMyItems";
 import { colors, toneRgba } from "../theme/colors";
 import { shadow } from "../theme/spacing";
 import type { AskStackParamList, RootTabParamList } from "../navigation/types";
@@ -29,8 +28,7 @@ type Props = NativeStackScreenProps<AskStackParamList, "AskHome">;
 export function AskHomeScreen({ navigation }: Props) {
   const tabs = useNavigation<NavigationProp<RootTabParamList>>();
   const { records, refresh } = useHistory();
-  const { activeAddress } = useWallet();
-  const { assets } = useOwnedAssets(activeAddress);
+  const { assets } = useMyItems();
 
   // The history is written on the Tap tab; read it again each time Ask shows.
   useFocusEffect(

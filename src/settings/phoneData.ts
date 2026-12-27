@@ -4,7 +4,9 @@
  *   - checks: src/services/history.ts (last 20 ScanRecords);
  *   - Ask: src/chat/store.ts (newest 60 messages per conversation);
  *   - items list: src/vault store (per-owner cache);
- *   - settings: src/settings/store.ts.
+ *   - settings: src/settings/store.ts;
+ *   - email sign-in: src/account (the provider's session in secure storage,
+ *     and the email account's address in src/account/store.ts; never the email).
  * Change this file when any of those changes.
  */
 export const PHONE_DATA = {
@@ -16,6 +18,11 @@ export const PHONE_DATA = {
       icon: "key-outline",
       title: "The key that shows your items are yours",
       body: "Kept in this phone's secure storage. It never leaves the phone.",
+    },
+    {
+      icon: "mail-outline",
+      title: "Your sign-in, if you sign in with email",
+      body: "Kept in this phone's secure storage by our sign-in provider, Privy. The app also keeps the address of your email account. The app does not send your email to our servers.",
     },
     {
       icon: "time-outline",
@@ -41,13 +48,14 @@ export const PHONE_DATA = {
   sentTitle: "What goes to our servers",
   sent: [
     "When you check a product: the reading from its tag, so the brand's record can answer.",
-    "When you open My items: which items this phone's key owns, so the list can be shown.",
+    "When you open My items: the public address of this phone's key, and of your email account if you are signed in, so the list can be shown.",
+    "When you sign in with email: your email and the code go to Privy, our sign-in provider. The app does not send them to our servers.",
     "When you ask a question: your question, recent messages of that conversation and the item's record number, so an AI service can answer from the record.",
   ],
   more: "More in our",
   privacyLink: "privacy policy",
   privacyUrl: "https://www.tagit.network/privacy",
 } as const satisfies {
-  stored: ReadonlyArray<{ icon: "key-outline" | "time-outline" | "chatbubbles-outline" | "cube-outline" | "settings-outline"; title: string; body: string }>;
+  stored: ReadonlyArray<{ icon: "key-outline" | "mail-outline" | "time-outline" | "chatbubbles-outline" | "cube-outline" | "settings-outline"; title: string; body: string }>;
   [k: string]: unknown;
 };

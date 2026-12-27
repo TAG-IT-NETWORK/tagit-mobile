@@ -39,3 +39,12 @@ export const VERIFIER_URL =
  * Leave unset in production builds.
  */
 export const DEV_OWNER = process.env.EXPO_PUBLIC_DEV_OWNER ?? "";
+
+/**
+ * Email sign-in (SEC-RESET-002 section 13). Both values are public
+ * identifiers: the sign-in provider's app, and this app's client on it. They
+ * ship in every binary and are not secrets. A build that lacks either one has
+ * no email sign-in: every entry point to it stays hidden.
+ */
+export const PRIVY_APP_ID = process.env.EXPO_PUBLIC_PRIVY_APP_ID ?? "";
+export const PRIVY_CLIENT_ID = process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID ?? "";

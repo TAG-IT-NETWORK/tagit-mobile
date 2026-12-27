@@ -8,6 +8,7 @@ import {
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { RootNavigator } from "./src/navigation/RootNavigator";
+import { AccountProvider } from "./src/account/session";
 import type { RootTabParamList } from "./src/navigation/types";
 import { useTapLinks } from "./src/tap/useTapLinks";
 import { colors } from "./src/theme/colors";
@@ -72,9 +73,12 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <ErrorBoundary>
-        <NavigationContainer ref={navigation} onReady={() => setReady(true)} theme={LightTheme}>
-          <RootNavigator />
-        </NavigationContainer>
+        {/* Email sign-in. Renders its children as they are in a build without the sign-in ids. */}
+        <AccountProvider>
+          <NavigationContainer ref={navigation} onReady={() => setReady(true)} theme={LightTheme}>
+            <RootNavigator />
+          </NavigationContainer>
+        </AccountProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );
