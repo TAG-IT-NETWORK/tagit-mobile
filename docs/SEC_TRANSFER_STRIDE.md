@@ -206,3 +206,41 @@ STRIDE deltas vs. the transfer model:
 - **Malicious screen inside the app** — cannot reuse the signer for other text (scope fence) nor for another address (key ↔ expected-signer check); both are unit-tested without touching the keystore.
 
 Still forbidden: typed-data signing, arbitrary `signMessage`, session keys, approvals, deep-link-initiated actions.
+
+---
+
+## Addendum — owner actions signed by the email account (2026-12-26)
+
+Scope: the same five owner actions, for an item held by the account that
+belongs to the email a person signs in with (SEC-RESET-002 section 13, flow B,
+approved 2026-12-26). That account's key is not on the phone: the sign-in
+provider holds it and signs. Nothing is sent or transferred from the email
+account, and no new server route exists: the server checks the signature and
+the on-chain owner exactly as before.
+
+```
+OwnerActionsPanel → accountHolding(owner on-chain, phone address, email address)   [src/account/accounts.ts]
+   └─> OwnerActionScreen (account in the route) → useOwnerAction.run()              [src/owner-actions/hooks.ts]
+         └─ performOwnerAction: sign, then send; no send without a signature        [src/owner-actions/run.ts]
+               └─ signOwnerActionMessage(owner, message, prompt, "email")           [src/wallet/sign-message.ts]
+                     0. REFUSES any text that is not an owner-action message (both accounts, first)
+                     1. the signed-in account must be the address the screen showed
+                     2. TAGITCore.getAsset(token in the message).owner must be that account
+                     3. phone unlock: Face ID, fingerprint or passcode                [src/wallet/unlock.ts]
+                        no unlock, cancel, or no screen lock = no signature
+                     4. signWithEmailAccount(account, message)                       [src/account/signing.ts]
+                           refuses other text again · asks the provider once ·
+                           the signature must recover to that account over that text
+                           └─ provider.request({ method: "personal_sign", … })       [src/account/session.tsx]
+```
+
+STRIDE deltas vs. the phone key (the full table is SEC-RESET-002 section 13):
+- **Spoofing / Elevation, unlocked phone in the wrong hands** — the phone asks to unlock before every email-account signature, and nothing is remembered between two signatures. Residual, accepted in the sign-off: this gate is checked by the app. It is not bound to the key, as it is for the key made on the phone.
+- **Tampering, signing something else** — one door. The text check runs before either account signs, and again next to the provider call. The provider is asked in one file, once, with `personal_sign` only.
+- **Tampering, wrong account** — the door compares the signed-in account with the on-chain owner of the item named in the text, and throws away any signature that does not recover to that account. The server checks both again.
+- **Sign-out** — the signing handle leaves with the kept address, at once. A signature that arrives after sign-out is thrown away.
+- **Replay on another chain or host** — unchanged and still open (finding J2): the message names no chain, contract or host.
+
+Import rules (CI greps and `src/account/__tests__/fence.test.ts`): only `src/account/session.tsx` imports the provider's kit and names a provider signing call; only `src/wallet/sign-message.ts` may call `signWithEmailAccount`; only `src/owner-actions/hooks.ts` may call the door; only `src/wallet/unlock.ts` imports the phone-unlock module. `src/wallet/embedded.ts`, `signer.ts` and `transfer.ts` are unchanged.
+
+Still forbidden: Send or transfer from the email account, moving items between the two accounts, typed-data signing, any other sign-in method.

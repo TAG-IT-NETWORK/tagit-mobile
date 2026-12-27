@@ -73,6 +73,12 @@ export const ACCOUNT_COPY = {
     retry: "Tap to retry",
   },
 
+  /** Managing an item the email account holds (report, list, take off sale, recycle). */
+  manage: {
+    signInFirst: "Sign in with your email to manage this item.",
+    signedWith: "This is confirmed with your email account.",
+  },
+
   onboarding: {
     subtitle:
       "My items keeps the things you own. Sign in with the email you buy with, or keep everything on this phone.",

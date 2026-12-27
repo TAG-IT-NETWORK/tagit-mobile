@@ -26,7 +26,13 @@ export type VaultStackParamList = {
   VaultList: undefined;
   AssetDetail: { tokenId: string; refresh?: number };
   Transfer: { tokenId: string; assetName?: string };
-  OwnerAction: { tokenId: string; assetName?: string; action: import("../owner-actions/message").OwnerActionKind };
+  /** `account`: which of the person's accounts holds the item and signs. Left out, it is this phone's. */
+  OwnerAction: {
+    tokenId: string;
+    assetName?: string;
+    action: import("../owner-actions/message").OwnerActionKind;
+    account?: import("../account/accounts").AccountKind;
+  };
 };
 
 /**

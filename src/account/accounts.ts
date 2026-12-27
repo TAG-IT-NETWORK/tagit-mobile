@@ -8,10 +8,16 @@
  * Addresses only. Listing items by address is a public read and grants
  * nothing: what a person may do with an item is still decided by the item's
  * owner on record, checked where the action is.
+ *
+ * Flow B adds two small rules at the end of this file: which account holds
+ * an item (so Manage shows, and the right account signs), and which address
+ * signs for an account.
  */
 import type { AssetSummary } from "../vault/types";
 
 export type AccountKind = "phone" | "email";
+
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 export interface Account {
   kind: AccountKind;
@@ -49,4 +55,33 @@ export function mergeItems(lists: ReadonlyArray<{ kind: AccountKind; assets: Rea
 /** Marks are worth showing only when there is more than one account. */
 export function showsAccountMarks(accounts: ReadonlyArray<Account>): boolean {
   return accounts.length > 1;
+}
+
+/**
+ * Which of the person's accounts holds an item, given the holder on record
+ * (read from the registry, never from our API: see src/vault/useOnChainOwner).
+ * Null when neither does: then there is nothing to manage. This phone's
+ * account is asked first, as in `accountsFor`. It decides what the app
+ * offers; the signer and the server each check the holder again.
+ */
+export function accountHolding(
+  holder: string | null | undefined,
+  phone: string | null | undefined,
+  email: string | null | undefined,
+): AccountKind | null {
+  if (!holder || !ADDRESS.test(holder)) return null;
+  const is = (address: string | null | undefined) => !!address && address.toLowerCase() === holder.toLowerCase();
+  if (is(phone)) return "phone";
+  if (is(email)) return "email";
+  return null;
+}
+
+/** The address that signs for an account, or null when the person does not have that account here. */
+export function addressOf(
+  account: AccountKind,
+  phone: string | null | undefined,
+  email: string | null | undefined,
+): string | null {
+  const address = account === "phone" ? phone : account === "email" ? email : null;
+  return address && ADDRESS.test(address) ? address : null;
 }

@@ -9,6 +9,7 @@
 import type { Address } from "viem";
 import { ownerKey, useVaultStore } from "../vault/store";
 import { useWalletStore } from "../wallet/store";
+import { withdrawEmailSigner } from "./signing";
 import { useAccountStore } from "./store";
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -44,8 +45,14 @@ export function keepAddress(address: Address): void {
   if (previous) dropItems(previous);
 }
 
-/** The address and that account's items leave the phone. */
+/**
+ * The address and that account's items leave the phone. So does the way to
+ * sign with that account (./signing), at once: after Sign out is pressed,
+ * nothing can be signed with the email account, whether or not the sign-in
+ * provider has confirmed the sign-out yet.
+ */
 export function forgetAddress(): void {
+  withdrawEmailSigner();
   const previous = useAccountStore.getState().address;
   if (previous === null) return;
   useAccountStore.getState().clear();

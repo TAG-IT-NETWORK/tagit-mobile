@@ -74,3 +74,13 @@ export function isOwnerActionMessage(message: string): boolean {
     /^ts: \d+$/.test(lines[4])
   );
 }
+
+/**
+ * The item a message is about, read from the message itself. Null for any
+ * text that is not an owner-action message. Used where a check must follow
+ * what is about to be signed, and not what a screen says it is.
+ */
+export function ownerActionTokenId(message: string): string | null {
+  if (!isOwnerActionMessage(message)) return null;
+  return message.split("\n")[1].slice("token: ".length);
+}
