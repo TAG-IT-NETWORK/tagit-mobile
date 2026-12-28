@@ -12,7 +12,7 @@
     "test": "jest"
   },
   "dependencies": {
-    "@babel/runtime": "^7.29.10",
+    "@babel/runtime": "^7.29.20",
     "@ethersproject/shims": "5.8.0",
     "@expo/vector-icons": "~14.0.4",
     "@privy-io/expo": "0.77.0",
