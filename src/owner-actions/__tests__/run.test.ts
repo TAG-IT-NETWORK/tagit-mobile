@@ -306,6 +306,10 @@ describe("the line the phone's unlock prompt shows", () => {
     expect(ownerActionKindOf("TAG IT owner action\ntoken: 62\naction: transfer\nparams-sha256: none\nts: 1")).toBeNull();
     expect(promptForMessage("TAG IT owner action\ntoken: 62\naction: transfer\nparams-sha256: none\nts: 1")).toBeNull();
     expect(ownerActionKindOf("")).toBeNull();
+    // A line that names a real action does not make the text an owner action.
+    expect(ownerActionKindOf("Sign in to Example\nnonce: 1\naction: flag")).toBeNull();
+    expect(ownerActionKindOf("TAG IT owner action\ntoken: 62\naction: recycle\nparams-sha256: none\nts: 1\nextra: 1")).toBeNull();
+    expect(promptForMessage("Sign in to Example\ntoken: 62\naction: flag\nparams-sha256: none\nts: 1")).toBeNull();
   });
 });
 
