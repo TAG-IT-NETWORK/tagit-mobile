@@ -74,7 +74,7 @@ jobs:
       - name: Custody import fence
         run: |
           hits=$(grep -rlnE "getSigningKey|secureKeyStore|expo-secure-store" . \
-            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' \
+            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.mjs' --include='*.cjs' \
             --exclude-dir=node_modules --exclude-dir=.git 2>/dev/null \
             | grep -vE '^(\./)?src/wallet/' || true)
           if [ -n "$hits" ]; then
@@ -87,9 +87,46 @@ jobs:
       - name: Sign-in kit import fence
         run: |
           hits=$(grep -rlnE "@privy-io/" . \
-            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' \
+            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.mjs' --include='*.cjs' \
             --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=__tests__ 2>/dev/null \
             | grep -vE '^(\./)?(src/account/session\.tsx|metro\.config\.js)$' || true)
           if [ -n "$hits" ]; then
             echo "Sign-in kit referenced outside src/account/session.tsx:"; echo "$hits"; exit 1
           fi
+
+      # Email-account signing fence (SEC-RESET-002 section 13, flow B). Each
+      # name may appear only in the files listed for it:
+      #   - asking the sign-in provider to sign: the one file that imports its
+      #     kit. (src/wallet signs with the key made on the phone.);
+      #   - handing that handle over, taking it back, and the one function
+      #     that uses it: the account files and the signing door;
+      #   - the phone unlock that comes before it: next to the signing door.
+      # So no screen and no module that calls our servers can reach a
+      # signature by the email account except through the door.
+      - name: Email-account signing fence
+        run: |
+          fail=0
+          only_in() {
+            hits=$(grep -rlnE "$1" . \
+              --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.mjs' --include='*.cjs' \
+              --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=__tests__ 2>/dev/null \
+              | grep -vE "^(\./)?($2)$" || true)
+            if [ -n "$hits" ]; then
+              echo "$3 referenced outside its allowed files:"; echo "$hits"; fail=1
+            fi
+          }
+          only_in 'getProvider|personal_sign|eth_sign|eth_send|signTypedData|secp256k1_sign|signTransaction|sendTransaction|signMessage' \
+            'src/account/session\.tsx|src/wallet/.*' 'A signing call'
+          only_in 'offerEmailSigner' \
+            'src/account/session\.tsx|src/account/signing\.ts' 'The email account signing handle (offer)'
+          only_in 'withdrawEmailSigner' \
+            'src/account/kept\.ts|src/account/signing\.ts' 'The email account signing handle (withdraw)'
+          only_in 'signWithEmailAccount|emailSignerAddress' \
+            'src/account/signing\.ts|src/wallet/sign-message\.ts' 'The email account signing function'
+          only_in 'signOwnerActionMessage' \
+            'src/wallet/sign-message\.ts|src/owner-actions/hooks\.ts' 'The signing door'
+          only_in 'confirmPhoneUnlock' \
+            'src/wallet/unlock\.ts|src/wallet/sign-message\.ts' 'The phone unlock'
+          only_in 'expo-local-authentication' \
+            'src/wallet/unlock\.ts|jest\.config\.js|test-support/phone-unlock-refused\.js' 'The phone unlock module'
+          exit $fail

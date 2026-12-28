@@ -3,6 +3,11 @@
  * asset (rules.ts), a banner for a scheduled recycle (with cancel), and the
  * owner's recent actions. Renders nothing for a non-owner. Refreshes on focus
  * so the state is right after coming back from the confirm screen.
+ *
+ * The owner can be either of the person's accounts: the key made on this
+ * phone, or the email account (SEC-RESET-002 section 13, flow B). Which one
+ * holds the item is decided by `accountHolding` from the holder on record,
+ * and is handed on so the right account signs.
  */
 import React, { useCallback } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
@@ -12,6 +17,7 @@ import { useOwnerActionsFeed, useSaleState } from "../owner-actions/hooks";
 import { availableActions, unavailableReason } from "../owner-actions/rules";
 import { ACTION_COPY } from "../owner-actions/copy";
 import type { OwnerActionKind } from "../owner-actions/message";
+import { accountHolding, addressOf, type AccountKind } from "../account/accounts";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
 
@@ -20,7 +26,9 @@ interface Props {
   stateCode: number;
   owner: string;
   activeAddress: string | null;
-  onAction: (action: OwnerActionKind) => void;
+  /** The email account's address, when the person is signed in. */
+  emailAddress: string | null;
+  onAction: (action: OwnerActionKind, account: AccountKind) => void;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -30,9 +38,11 @@ const STATUS_LABEL: Record<string, string> = {
   failed: "Failed",
 };
 
-export function OwnerActionsPanel({ tokenId, stateCode, owner, activeAddress, onAction }: Props) {
-  const isOwner = !!activeAddress && owner.toLowerCase() === activeAddress.toLowerCase();
-  const feed = useOwnerActionsFeed(tokenId, isOwner ? activeAddress : null);
+export function OwnerActionsPanel({ tokenId, stateCode, owner, activeAddress, emailAddress, onAction }: Props) {
+  const account = accountHolding(owner, activeAddress, emailAddress);
+  const holder = account === null ? null : addressOf(account, activeAddress, emailAddress);
+  const isOwner = account !== null && holder !== null;
+  const feed = useOwnerActionsFeed(tokenId, isOwner ? holder : null);
   const sale = useSaleState(tokenId);
 
   useFocusEffect(
@@ -42,7 +52,7 @@ export function OwnerActionsPanel({ tokenId, stateCode, owner, activeAddress, on
     }, [feed.reload, sale.reload]),
   );
 
-  if (!isOwner) return null;
+  if (!isOwner || account === null) return null;
 
   const ctx = { stateCode, isOwner, saleState: sale.saleState, pendingRecycle: feed.pendingRecycle !== null };
   const actions = availableActions(ctx);
@@ -82,7 +92,7 @@ export function OwnerActionsPanel({ tokenId, stateCode, owner, activeAddress, on
           const c = ACTION_COPY[a];
           const tone = c.tone === "warning" ? colors.warning : c.tone === "success" ? colors.success : c.tone === "primary" ? colors.primary : colors.text;
           return (
-            <Pressable key={a} onPress={() => onAction(a)} style={({ pressed }) => [styles.btn, pressed && { opacity: 0.85 }]}>
+            <Pressable key={a} onPress={() => onAction(a, account)} style={({ pressed }) => [styles.btn, pressed && { opacity: 0.85 }]}>
               <Ionicons name={c.icon} size={20} color={tone} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.btnTitle}>{c.title}</Text>

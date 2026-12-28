@@ -1,6 +1,6 @@
 /**
  * Email account: the rules that need no network and no native module, so they
- * can be tested on their own (SEC-RESET-002 section 13, flow A).
+ * can be tested on their own (SEC-RESET-002 section 13, flows A and B).
  *
  * Nothing in this file signs, sends or stores anything.
  */
@@ -74,6 +74,25 @@ export function sessionAddress(user: SessionUser | null | undefined): Address | 
   } catch {
     return null;
   }
+}
+
+/**
+ * The provider's handle for the signed-in person's account, out of the ones
+ * it lists: the one whose address is the session's own address, and no
+ * other. Null when nobody is signed in, when the session has no account yet,
+ * or when the provider lists none with that address. Never "the first one".
+ * (Flow B: this is the account that signs an owner action.)
+ */
+export function signingWallet<W extends { address: string }>(
+  signedIn: boolean,
+  address: Address | null,
+  wallets: ReadonlyArray<W> | null | undefined,
+): W | null {
+  if (!signedIn || address === null) return null;
+  for (const wallet of wallets ?? []) {
+    if (wallet && typeof wallet.address === "string" && wallet.address.toLowerCase() === address.toLowerCase()) return wallet;
+  }
+  return null;
 }
 
 /**

@@ -57,13 +57,27 @@ describe("the app that gets built", () => {
     expect(config.ios?.entitlements?.["com.apple.developer.nfc.readersession.formats"]).toEqual(["TAG"]);
   });
 
-  it("asks Android for the same permissions as before email sign-in", () => {
+  it("asks Android for the same permissions as before email sign-in, plus the two for the phone's own unlock prompt", () => {
+    // USE_BIOMETRIC and USE_FINGERPRINT came with the phone-unlock module
+    // (flow B: the phone asks for Face ID, fingerprint or passcode before the
+    // email account signs). Both are granted at install: no prompt, and no
+    // access to fingerprint or face data, only the right to show the prompt.
     expect([...(config.android?.permissions ?? [])].sort()).toEqual([
       "android.permission.INTERNET",
       "android.permission.NFC",
       "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.USE_BIOMETRIC",
+      "android.permission.USE_FINGERPRINT",
       "android.permission.WRITE_EXTERNAL_STORAGE",
     ]);
+  });
+
+  it("gives the iPhone a reason to show for Face ID, in plain words", () => {
+    // Without a reason the unlock prompt would not use Face ID. A person who
+    // only signed in with email sees this line the first time the phone asks.
+    const reason = config.ios?.infoPlist?.NSFaceIDUsageDescription;
+    expect(reason).toBe("TAG IT uses Face ID to confirm it's you before a change to your items.");
+    expect(reason).not.toMatch(/\b(wallet|transactions?|token|chain|crypto|key)\b/i);
   });
 
   it("is the app the sign-in provider was told about", () => {

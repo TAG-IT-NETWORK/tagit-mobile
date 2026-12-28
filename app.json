@@ -67,7 +67,7 @@
       [
         "expo-secure-store",
         {
-          "faceIDPermission": "TAG IT uses Face ID to authorize transactions from your wallet."
+          "faceIDPermission": "TAG IT uses Face ID to confirm it's you before a change to your items."
         }
       ],
       "./plugins/without-apple-sign-in"

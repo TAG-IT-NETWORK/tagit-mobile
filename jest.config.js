@@ -15,6 +15,12 @@ module.exports = {
   transform: {
     "^.+\\.(t|j)sx?$": ["babel-jest", { presets: ["babel-preset-expo"] }],
   },
+  // The phone-unlock module is native code. Tests get a stand-in that refuses
+  // by default, so the signing door (src/wallet/sign-message.ts) can be loaded
+  // and no test reaches an email-account signature without saying so.
+  moduleNameMapper: {
+    "^expo-local-authentication$": "<rootDir>/test-support/phone-unlock-refused.js",
+  },
   // Transform the ESM web3 deps we import in unit tests; ignore everything else.
   transformIgnorePatterns: [
     "node_modules/(?!\\.pnpm/)(?!(viem|zustand|abitype|ox|@noble|@scure)/)",

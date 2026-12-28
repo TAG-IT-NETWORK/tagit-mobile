@@ -1,9 +1,16 @@
 /**
  * Confirm screen for one owner action (flag / list / delist / recycle /
  * cancel-recycle). Collects the action's params, explains what happens, then
- * signs the canonical message with the device key (OS biometric / passcode
- * prompt) and submits it to tagit-services, which verifies ownerOf on-chain
- * and executes through the relayer.
+ * signs the canonical message with the account that holds the item and
+ * submits it to tagit-services, which verifies ownerOf on-chain and executes
+ * through the relayer.
+ *
+ * Two accounts can sign: the key made on this phone (its prompt comes with
+ * reading the key, on a phone that had Face ID or fingerprint set up when
+ * the key was made), and the email account (SEC-RESET-002 section 13, flow
+ * B: the phone is asked to unlock every time, before the sign-in provider
+ * signs). Which one is in the route; anything but "email" means this
+ * phone's.
  */
 import React, { useMemo, useState } from "react";
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, ActivityIndicator } from "react-native";
@@ -11,8 +18,11 @@ import { Ionicons } from "@expo/vector-icons";
 import type { Address } from "viem";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useWallet } from "../wallet/useWallet";
+import { useAccountStore } from "../account/store";
+import { addressOf, type AccountKind } from "../account/accounts";
+import { ACCOUNT_COPY } from "../account/copy";
 import { useOwnerAction } from "../owner-actions/hooks";
-import { ACTION_COPY, composeReason } from "../owner-actions/copy";
+import { ACTION_COPY, actionParams, actionPrompt } from "../owner-actions/copy";
 import { PRICE_RE, RECYCLE_GRACE_HOURS, type OwnerActionParams } from "../owner-actions/message";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
@@ -30,8 +40,10 @@ const TONE: Record<string, string> = {
 export function OwnerActionScreen({ route, navigation }: Props) {
   const { tokenId, assetName, action } = route.params;
   const copy = ACTION_COPY[action];
+  const account: AccountKind = route.params.account === "email" ? "email" : "phone";
   const { activeAddress } = useWallet();
-  const owner = activeAddress as Address | null;
+  const emailAddress = useAccountStore((s) => s.address);
+  const owner = addressOf(account, activeAddress, emailAddress) as Address | null;
   const { phase, result, error, run, reset } = useOwnerAction();
 
   const [chip, setChip] = useState(copy.reasons?.[0]?.value ?? "");
@@ -39,25 +51,12 @@ export function OwnerActionScreen({ route, navigation }: Props) {
   const [price, setPrice] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
 
-  const params = useMemo<OwnerActionParams>(() => {
-    switch (action) {
-      case "flag":
-        return { reason: composeReason(chip, note) };
-      case "recycle":
-        return { reason: composeReason(chip, note), method: "self" };
-      case "list":
-        return { priceUsdc: price.trim() };
-      case "delist":
-        return note.trim() ? { reason: note.trim() } : {};
-      default:
-        return {};
-    }
-  }, [action, chip, note, price]);
+  const params = useMemo<OwnerActionParams>(() => actionParams(action, { chip, note, price }), [action, chip, note, price]);
 
   if (!owner) {
     return (
       <View style={styles.center}>
-        <Text style={styles.err}>Set up My items first.</Text>
+        <Text style={styles.err}>{account === "email" ? ACCOUNT_COPY.manage.signInFirst : "Set up My items first."}</Text>
       </View>
     );
   }
@@ -80,7 +79,8 @@ export function OwnerActionScreen({ route, navigation }: Props) {
       action,
       params,
       owner,
-      prompt: `${copy.title} — item ${tokenId}`,
+      account,
+      prompt: actionPrompt(action, tokenId),
     });
   };
 
@@ -228,6 +228,7 @@ export function OwnerActionScreen({ route, navigation }: Props) {
         )}
       </Pressable>
       <Text style={styles.note}>You'll confirm with Face ID, your fingerprint or your passcode. This phone confirms it's you; nothing is paid.</Text>
+      {account === "email" ? <Text style={styles.note}>{ACCOUNT_COPY.manage.signedWith}</Text> : null}
       <Pressable
         onPress={() => {
           reset();

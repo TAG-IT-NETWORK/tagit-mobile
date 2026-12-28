@@ -1,21 +1,27 @@
 /**
  * Email sign-in: the one file in this app that talks to the sign-in provider
- * (SEC-RESET-002 section 13, flow A). The import rule in CI and in
- * src/account/__tests__/fence.test.ts keeps it that way.
+ * (SEC-RESET-002 section 13, flows A and B). The import rules in CI and in
+ * src/account/__tests__/fence.test.ts keep it that way.
  *
  * What it does:
  *   - signs a person in with an email and the 6-digit code the provider
  *     emails. No password, no link, no other sign-in method;
  *   - reads the address of the person's email account from the signed-in
  *     session and keeps only that address on the phone (./kept);
- *   - signs out: the address leaves the phone at once and the session ends.
+ *   - signs out: the address leaves the phone at once and the session ends;
+ *   - (flow B) while a person is signed in, hands ./signing one thing: a way
+ *     to ask the provider for a signature by that person's account, in one
+ *     form only (`personal_sign`). It is taken back on sign-out.
  *
- * What it does not do: it signs nothing, sends nothing and moves nothing. It
- * never asks the provider for a signing handle. The key made on this phone
- * (src/wallet) is not read, written or touched from here.
+ * What it does not do: it decides nothing about what is signed, sends nothing
+ * and moves nothing. What may be signed (an owner-action message, after the
+ * phone unlock) is decided in ./signing and in the app's one signing door, in
+ * src/wallet. This file never asks the provider to send or transfer. The
+ * key made on this phone (src/wallet) is not read, written or touched from
+ * here.
  *
- * The decisions are plain functions in ./rules and ./kept, with tests. This
- * file only joins them to the provider's hooks.
+ * The decisions are plain functions in ./rules, ./kept and ./signing, with
+ * tests. This file only joins them to the provider's hooks.
  *
  * The email is held by the provider. It is handed to the screens that show it
  * (Profile, sign-in) through `useEmailAccount`, and it never goes to
@@ -26,7 +32,8 @@ import { PrivyProvider, useEmbeddedEthereumWallet, useLoginWithEmail, usePrivy }
 import type { Address } from "viem";
 import { PRIVY_APP_ID, PRIVY_CLIENT_ID } from "../config/env";
 import { beginSignOut, forgetAddress, keepAddress, signOutSettled, signOutStillPending } from "./kept";
-import { codeAccepted, keptAddressStep, sessionAddress, sessionEmail, type SessionUser } from "./rules";
+import { codeAccepted, keptAddressStep, sessionAddress, sessionEmail, signingWallet, type SessionUser } from "./rules";
+import { offerEmailSigner } from "./signing";
 import { useAccountStore } from "./store";
 
 export interface EmailAccount {
@@ -78,8 +85,9 @@ export function useEmailAccount(): EmailAccount {
 function Session({ children }: { children: React.ReactNode }) {
   const { user, isReady, error, logout } = usePrivy();
   const { sendCode, loginWithCode } = useLoginWithEmail();
-  // Used for one thing only: making the account for a person who has none.
-  const { create } = useEmbeddedEthereumWallet();
+  // Used for two things only: making the account for a person who has none
+  // (`create`), and finding the signed-in person's own account (`wallets`).
+  const { create, wallets } = useEmbeddedEthereumWallet();
   const signOutPending = useAccountStore((s) => s.signOutPending);
 
   const session = (user ?? null) as unknown as SessionUser | null;
@@ -108,6 +116,17 @@ function Session({ children }: { children: React.ReactNode }) {
     } else if (now.do === "endSession") void logout();
     // "wait" and "keep" touch nothing.
   }, [stepKey, logout]);
+
+  // Flow B. While a person is signed in, ./signing is offered one thing: a way
+  // to ask the provider for a signature by this person's account. Leaving this
+  // effect takes the offer back. What may be signed is not decided here.
+  const wallet = signingWallet(signedIn, address, wallets);
+  useEffect(() => {
+    if (wallet === null) return;
+    return offerEmailSigner(wallet.address, async (text) =>
+      (await wallet.getProvider()).request({ method: "personal_sign", params: [text, wallet.address] }),
+    );
+  }, [wallet]);
 
   // A person who signs in here before ever buying has no account yet: make
   // it, once per sign-in. A failure is shown, with a way to try again.

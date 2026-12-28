@@ -16,6 +16,7 @@ import { detailImageUri } from "../vault/display";
 import { AssetImage } from "../components/AssetImage";
 import { usePhotoRatio } from "../hooks/usePhotoRatio";
 import { useWallet } from "../wallet/useWallet";
+import { useAccountStore } from "../account/store";
 import { ProvenanceTimeline } from "../components/ProvenanceTimeline";
 import { OwnerActionsPanel } from "../components/OwnerActionsPanel";
 import { stateColor, stateLabel } from "../vault/lifecycle";
@@ -34,6 +35,9 @@ export function VaultDetailScreen({ route, navigation }: Props) {
   const [heroRatio, onHeroSize] = usePhotoRatio(asset ? detailImageUri(asset) : undefined);
   const [techOpen, setTechOpen] = useState(false);
   const { activeAddress } = useWallet();
+  // The email account's address, for the Manage section only. Send below
+  // stays with this phone's key: nothing is sent from the email account.
+  const emailAddress = useAccountStore((s) => s.address);
   // Ownership gates read the chain: the API renders the owner truncated on
   // its public tier ("0x3Ed1…F113"), which can never equal a wallet address.
   const onChain = useOnChainOwner(tokenId, refresh);
@@ -125,7 +129,10 @@ export function VaultDetailScreen({ route, navigation }: Props) {
         stateCode={stateCode}
         owner={owner}
         activeAddress={activeAddress}
-        onAction={(action) => navigation.navigate("OwnerAction", { tokenId: asset.tokenId, assetName: asset.name, action })}
+        emailAddress={emailAddress}
+        onAction={(action, account) =>
+          navigation.navigate("OwnerAction", { tokenId: asset.tokenId, assetName: asset.name, action, account })
+        }
       />
 
       {asset.attributes && asset.attributes.length > 0 ? (
