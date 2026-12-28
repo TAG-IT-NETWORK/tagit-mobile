@@ -39,6 +39,12 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "@expo/vector-icons"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Navigation: native-stack and bottom-tabs drive react-native-screens, which SDK 52
+      # pins at 4.4 (above). Their minors ship in every screen and CI cannot see a native
+      # mismatch (native-stack 7.14 -> 7.21, #55): take them with an SDK upgrade, after a
+      # build and a phone pass. Patches still come.
+      - dependency-name: "@react-navigation/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "jest-expo"
         update-types: ["version-update:semver-major"]
       - dependency-name: "react-native"
