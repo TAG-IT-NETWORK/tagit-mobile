@@ -1,9 +1,11 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
-import { askForBrandPage, type BrandPage } from "../after-sale/api";
-import { BRAND_PAGE_COPY, problemText } from "../after-sale/copy";
+import { useNavigation } from "@react-navigation/native";
+import type { BrandPage } from "../after-sale/api";
+import { BRAND_PAGE_COPY } from "../after-sale/copy";
 import { afterSaleDeps } from "../after-sale/deps";
 import type { FreshTap } from "../after-sale/fresh-tap";
+import { pressBrandPage } from "../after-sale/press";
 import { Button } from "./design/Button";
 import { colors } from "../theme/colors";
 
@@ -16,9 +18,9 @@ const ICONS = {
 
 /**
  * Buttons that open the brand's own site for an item this phone just tapped
- * (SEC-RESET-002 section 11, flow A). Nothing is asked for until a button is
- * pressed, and the address opens in the phone's own browser, never inside the
- * app.
+ * (SEC-RESET-002 section 11, flow A). An address is asked for only when a
+ * button is pressed, and it opens in the phone's own browser, never inside the
+ * app. Give it the tap as its `key`: another tap starts afresh.
  */
 export function BrandPages({
   tap,
@@ -34,6 +36,14 @@ export function BrandPages({
   const [problem, setProblem] = useState<string | null>(null);
   // A ref as well as the state: two quick presses arrive before a re-render.
   const pressed = useRef(false);
+  const nav = useNavigation();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   if (pages.length === 0) return null;
 
   const open = async (page: BrandPage) => {
@@ -41,19 +51,14 @@ export function BrandPages({
     pressed.current = true;
     setBusy(page);
     setProblem(null);
-    try {
-      const answer = await askForBrandPage(tap, page, afterSaleDeps);
-      if (answer.kind !== "go") {
-        setProblem(problemText(answer.kind));
-        return;
-      }
-      await Linking.openURL(answer.url);
-    } catch {
-      setProblem(BRAND_PAGE_COPY.later);
-    } finally {
-      pressed.current = false;
-      setBusy(null);
-    }
+    const said = await pressBrandPage(tap, page, afterSaleDeps, {
+      stillHere: () => mounted.current && nav.isFocused(),
+      openInBrowser: (url) => Linking.openURL(url),
+    });
+    pressed.current = false;
+    if (!mounted.current) return;
+    setProblem(said);
+    setBusy(null);
   };
 
   return (

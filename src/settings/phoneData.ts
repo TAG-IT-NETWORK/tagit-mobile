@@ -55,8 +55,8 @@ export const PHONE_DATA = {
   ],
   sentTitle: "What goes to our servers",
   sent: [
-    "When you check a product: the reading from its tag, so the brand's record can answer, and a scrambled form of the app's random number.",
-    "When you open a brand's page from the app: the same two again, the item's record number and which page you asked for. The brand's site gets none of them, at most a random reference.",
+    "When you check a product: the reading from its tag, so the brand's record can answer, and a scrambled form of the app's random number. If the check passes, both go once more with the item's record number, to see which of the brand's pages you can open.",
+    "When you open a brand's page from the app: the same three again, and which page you asked for. The brand's site gets none of them, at most a random reference.",
     "When you open My items: the public address of this phone's key, and of your email account if you are signed in, so the list can be shown.",
     "When you sign in with email: your email and the code go to Privy, our sign-in provider. The app does not send them to our servers.",
     "When you ask a question: your question, recent messages of that conversation and the item's record number, so an AI service can answer from the record.",

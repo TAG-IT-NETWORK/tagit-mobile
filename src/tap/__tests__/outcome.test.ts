@@ -274,6 +274,11 @@ describe("the listing", () => {
     [{ price: { display: "$49.50", saleState: "sold" } }, { kind: "not-listed" }],
     [{ price: { display: "$49.50", saleState: "LISTED" } }, { kind: "unknown" }],
     [{ restricted: true, price: { display: "$49.50", saleState: "listed" } }, { kind: "private" }],
+    [{ stateCode: 4, name: "Day Cream" }, { kind: "unpriced" }],
+    [{ stateCode: 4, saleState: "LISTED" }, { kind: "unknown" }],
+    [{ stateCode: 4, restricted: true }, { kind: "private" }],
+    // What the server sends for a private item, should its mark ever be missing.
+    [{ tokenId: "64", name: "TAG IT Protected Asset", verification: { status: "protected" } }, { kind: "unknown" }],
     [{}, { kind: "unknown" }],
     [null, { kind: "unknown" }],
   ])("%j → %j", (body, expected) => {
@@ -297,7 +302,7 @@ describe("the listing", () => {
   });
 
   it("an unknown or absent listing changes nothing", () => {
-    for (const listing of [{ kind: "unknown" }, { kind: "not-listed" }] as const) {
+    for (const listing of [{ kind: "unknown" }, { kind: "not-listed" }, { kind: "unpriced" }] as const) {
       expect(withListing(passed("newNotForSale"), listing)).toEqual(passed("newNotForSale"));
     }
   });

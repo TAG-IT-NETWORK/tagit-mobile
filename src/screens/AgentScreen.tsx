@@ -23,8 +23,9 @@ type Props = NativeStackScreenProps<AgentsStackParamList, "Agent">;
  * One agent: what it does, and the items it can help with. For the item this
  * phone just tapped, a service agent shows the button to the brand's own
  * page, if the brand offers one. For any other item it opens that item's Ask
- * conversation with its question; the selling agent opens the item's own page, where its owner
- * sets the price and confirms (the agent itself changes nothing).
+ * conversation with its question; the selling agent opens the item's own page,
+ * where its owner sets the price and confirms (the agent itself changes
+ * nothing).
  */
 export function AgentScreen({ route, navigation }: Props) {
   const agent = agentById(route.params.agent);
@@ -54,11 +55,11 @@ export function AgentScreen({ route, navigation }: Props) {
   // The tap on hand, if this agent's page can be opened from it right now.
   // Looked at again on a timer, so the button goes when its ten minutes do.
   const tap = useFreshTap((s) => s.tap);
-  const [now, setNow] = useState(() => Date.now());
+  const [, lookAgain] = useState(0);
   useFocusEffect(
     useCallback(() => {
-      setNow(Date.now());
-      const timer = setInterval(() => setNow(Date.now()), 15_000);
+      lookAgain((n) => n + 1);
+      const timer = setInterval(() => lookAgain((n) => n + 1), 15_000);
       return () => clearInterval(timer);
     }, []),
   );
@@ -66,7 +67,7 @@ export function AgentScreen({ route, navigation }: Props) {
   if (!agent) return null;
 
   const ready =
-    tap !== null && agent.page !== null && tap.pages.includes(agent.page) && stillFresh(tap, Math.max(now, tap.at))
+    tap !== null && agent.page !== null && tap.pages.includes(agent.page) && stillFresh(tap, Date.now())
       ? tap
       : null;
 
@@ -105,7 +106,7 @@ export function AgentScreen({ route, navigation }: Props) {
             {BRAND_PAGE_COPY.justTapped}{" "}
             <Text style={styles.readyName}>{ready.name ?? BRAND_PAGE_COPY.thisItem}</Text>
           </Text>
-          <BrandPages tap={ready} pages={[agent.page]} first="primary" />
+          <BrandPages key={ready.cmac} tap={ready} pages={[agent.page]} first="primary" />
         </Card>
       ) : null}
 

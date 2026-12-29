@@ -28,9 +28,10 @@ describe("the words for the brand's own pages", () => {
 });
 
 describe("where an address can be opened", () => {
-  it("one component asks for a brand's address and opens it, in the phone's own browser", () => {
+  it("one component opens it, in the phone's own browser, and only through the checked press", () => {
     const button = src("components/BrandPages.tsx");
-    expect(button).toMatch(/if \(answer\.kind !== "go"\) \{[\s\S]*?return;\s*\}\s*await Linking\.openURL\(answer\.url\);/);
+    expect(button).toMatch(/pressBrandPage\(tap, page, afterSaleDeps, \{[\s\S]*?openInBrowser: \(url\) => Linking\.openURL\(url\),/);
+    expect(button).not.toMatch(/askForBrandPage/);
     expect(button.match(/Linking\.openURL/g)).toHaveLength(1);
     expect(button).not.toMatch(/WebView|WebBrowser/);
     expect(src("screens/ResultScreen.tsx")).not.toMatch(/askForBrandPage/);

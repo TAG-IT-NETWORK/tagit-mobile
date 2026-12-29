@@ -33,7 +33,7 @@ import { fetchBrandPages } from "../after-sale/api";
 import { BRAND_PAGE_COPY } from "../after-sale/copy";
 import { afterSaleDeps } from "../after-sale/deps";
 import { phoneValue } from "../after-sale/device";
-import { freshTapOf, isSameTap, useFreshTap } from "../after-sale/fresh-tap";
+import { isSameTap, startTap, useFreshTap } from "../after-sale/fresh-tap";
 import { BrandPages } from "../components/BrandPages";
 import { APP_COPY } from "../tap/copy";
 import { historyRecordOf } from "../tap/history-record";
@@ -137,19 +137,15 @@ export function ResultScreen() {
       },
     };
 
+    // The agents' tap on hand is this one from now on, or none if it fails.
+    const tapDone =
+      check.kind === "tag" ? startTap(check.sun, startedAt, (tap) => fetchBrandPages(tap, afterSaleDeps)) : null;
+
     void (async () => {
       const device = check.kind === "tag" ? await phoneValue() : null;
       const deps: CheckDeps = { ...base, device };
       const first =
         check.kind === "tag" ? await checkTag(check.sun, deps) : await lookUpRecord(check.record, deps);
-      // Remembered even if the screen has gone: the agents can still use it.
-      const tapped = check.kind === "tag" ? freshTapOf(first, check.sun, device, Date.now()) : null;
-      if (tapped) {
-        useFreshTap.getState().remember(tapped);
-        void fetchBrandPages(tapped, afterSaleDeps).then((pages) =>
-          useFreshTap.getState().learn(tapped, { pages }),
-        );
-      }
       if (!alive()) return;
       // A passed item may still turn out to be private: its product is held
       // back, on screen and in the history, until its record has answered.
@@ -170,12 +166,13 @@ export function ResultScreen() {
       // its record, asked for after the verdict is already on screen.
       if (record === null) {
         save(first);
+        tapDone?.({ outcome: first, recordRead: true, device });
         return;
       }
-      const refined = withListing(first, await loadListing(record, deps));
+      const listing = await loadListing(record, deps);
+      const refined = withListing(first, listing);
       save(refined);
-      // The name from the FINAL outcome: a private item keeps none.
-      if (tapped) useFreshTap.getState().learn(tapped, { name: refined.product?.name ?? null });
+      tapDone?.({ outcome: refined, recordRead: listing.kind !== "unknown", device });
       if (alive()) {
         setOutcome(refined);
         setDetailsPending(false);
@@ -441,7 +438,7 @@ export function ResultScreen() {
             <Text style={styles.brandTitle} accessibilityRole="header">
               {BRAND_PAGE_COPY.title}
             </Text>
-            <BrandPages tap={brandTap} pages={brandTap.pages} />
+            <BrandPages key={brandTap.cmac} tap={brandTap} pages={brandTap.pages} />
           </Animated.View>
         ) : null}
 
