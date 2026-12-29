@@ -62,6 +62,31 @@ describe("checking a tag", () => {
     expect(onRetry).not.toHaveBeenCalled();
   });
 
+  it("says which phone it is, in a header, when the phone has a value; on the second try too", async () => {
+    const device = "a".repeat(64);
+    const { d, calls } = deps([{ status: 503, body: BUSY }, { status: 200, body: PASSED }], { device });
+    await checkTag(REAL, d);
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      expect(call.init.headers).toEqual({ Accept: "application/json", "x-tagit-app-device": device });
+      expect(call.url).not.toContain(device);
+    }
+  });
+
+  it("checks the tag all the same when the phone has no value", async () => {
+    const { d, calls } = deps([{ status: 200, body: PASSED }], { device: null });
+    expect(await checkTag(REAL, d)).toMatchObject({ state: "newNotForSale" });
+    expect(calls[0]!.init.headers).toEqual({ Accept: "application/json" });
+  });
+
+  it("tells the phone's value to nobody but the shopper server", async () => {
+    const { d, calls } = deps([{ status: 200, body: PASSED }, { status: 200, body: {} }, { status: 200, body: {} }], { device: "a".repeat(64) });
+    await checkTag(CLEAR, d);
+    await lookUpRecord("63", d);
+    await loadListing("63", d);
+    expect(JSON.stringify(calls)).not.toContain("a".repeat(64));
+  });
+
   it("the time limit is 8 seconds", () => {
     expect(CHECK_TIMEOUT_MS).toBe(8000);
   });

@@ -29,6 +29,12 @@ import { useReducedMotion } from "../hooks/useReducedMotion";
 import { askAuthHeaders } from "../services/ask-request";
 import { addToHistory } from "../services/history";
 import { checkTag, checkoutUrl, loadListing, lookUpRecord, type CheckDeps } from "../tap/check";
+import { fetchBrandPages } from "../after-sale/api";
+import { BRAND_PAGE_COPY } from "../after-sale/copy";
+import { afterSaleDeps } from "../after-sale/deps";
+import { phoneValue } from "../after-sale/device";
+import { isSameTap, startTap, useFreshTap } from "../after-sale/fresh-tap";
+import { BrandPages } from "../components/BrandPages";
 import { APP_COPY } from "../tap/copy";
 import { historyRecordOf } from "../tap/history-record";
 import { isAuthentic, listingNeededFor, withListing, type TapOutcome } from "../tap/outcome";
@@ -121,7 +127,7 @@ export function ResultScreen() {
     const alive = () => mounted.current && runNumber.current === run;
     const startedAt = Date.now();
     startedAtRef.current = startedAt;
-    const deps: CheckDeps = {
+    const base: CheckDeps = {
       fetch: (input, init) => fetch(input, init),
       verifierUrl: VERIFIER_URL,
       apiUrl: API_URL,
@@ -131,7 +137,13 @@ export function ResultScreen() {
       },
     };
 
+    // The agents' tap on hand is this one from now on, or none if it fails.
+    const tapDone =
+      check.kind === "tag" ? startTap(check.sun, startedAt, (tap) => fetchBrandPages(tap, afterSaleDeps)) : null;
+
     void (async () => {
+      const device = check.kind === "tag" ? await phoneValue() : null;
+      const deps: CheckDeps = { ...base, device };
       const first =
         check.kind === "tag" ? await checkTag(check.sun, deps) : await lookUpRecord(check.record, deps);
       if (!alive()) return;
@@ -154,10 +166,13 @@ export function ResultScreen() {
       // its record, asked for after the verdict is already on screen.
       if (record === null) {
         save(first);
+        tapDone?.({ outcome: first, recordRead: true, device });
         return;
       }
-      const refined = withListing(first, await loadListing(record, deps));
+      const listing = await loadListing(record, deps);
+      const refined = withListing(first, listing);
       save(refined);
+      tapDone?.({ outcome: refined, recordRead: listing.kind !== "unknown", device });
       if (alive()) {
         setOutcome(refined);
         setDetailsPending(false);
@@ -305,6 +320,12 @@ export function ResultScreen() {
     nav
       .getParent<NavigationProp<RootTabParamList>>()
       ?.navigate("Ask", { screen: "Chat", params: { assetTokenId: record }, initial: false });
+  // The brand's own pages, for the tap this screen shows and no other.
+  const freshTap = useFreshTap((s) => s.tap);
+  const brandTap =
+    check.kind === "tag" && outcome !== null && isSameTap(freshTap, check.sun) && freshTap?.record === outcome.record
+      ? freshTap
+      : null;
   const photo = view?.product?.image ? (mediaVariantUrl(view.product.image, "lg") ?? view.product.image) : undefined;
   // The photo's box takes the photo's own shape, so it is never cropped.
   const [photoRatio, onPhotoSize] = usePhotoRatio(photo);
@@ -408,6 +429,16 @@ export function ResultScreen() {
                 onPress={() => askAbout(view.ask!.record)}
               />
             ) : null}
+          </Animated.View>
+        ) : null}
+
+        {/* After the sale: the brand's own pages, only those it offers */}
+        {brandTap && brandTap.pages.length > 0 ? (
+          <Animated.View style={[styles.actions, rise(1)]}>
+            <Text style={styles.brandTitle} accessibilityRole="header">
+              {BRAND_PAGE_COPY.title}
+            </Text>
+            <BrandPages key={brandTap.cmac} tap={brandTap} pages={brandTap.pages} />
           </Animated.View>
         ) : null}
 
@@ -515,6 +546,7 @@ function Section({ section }: { section: ViewSection }) {
 }
 
 const styles = StyleSheet.create({
+  brandTitle: { fontSize: 17, fontWeight: "700", color: colors.text, textAlign: "center" },
   container: { flex: 1, backgroundColor: colors.bg },
   // No top padding on the container: the frame over it is measured from its
   // very top edge, and the hero carries the space itself.

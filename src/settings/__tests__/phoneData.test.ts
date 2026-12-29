@@ -32,4 +32,13 @@ describe("Profile words", () => {
       expect(url).toMatch(/^https:\/\/www\.tagit\.network\/[a-z]+$/);
     }
   });
+
+  it("name the app's random number, and that only a scrambled form of it is sent", () => {
+    const number = PHONE_DATA.stored.find((s) => /random number/.test(s.title));
+    expect(number?.body).toMatch(/number itself never leaves the phone/);
+    expect(PHONE_DATA.sent.some((line) => /check a product/.test(line) && /scrambled form/.test(line))).toBe(true);
+    // A check that passes also asks which pages the brand offers, with no button pressed.
+    expect(PHONE_DATA.sent.some((line) => /check a product/.test(line) && /If the check passes, both go once more with the item's record number/.test(line))).toBe(true);
+    expect(PHONE_DATA.sent.some((line) => /open a brand's page/.test(line) && /at most a random reference/.test(line))).toBe(true);
+  });
 });

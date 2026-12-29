@@ -276,7 +276,10 @@ export function outcomeFromRecord(status: number, body: unknown): TapOutcome {
 export type Listing =
   | { kind: "listed"; price: string }
   | { kind: "not-listed" }
+  /** A public record that was read and says nothing about a sale: never priced. */
+  | { kind: "unpriced" }
   | { kind: "private" }
+  /** Not read, or not understood: the item may be private for all we know. */
   | { kind: "unknown" };
 
 /** A display price exactly as the server formats one: "$1,250.00". */
@@ -296,6 +299,8 @@ export function listingOf(body: unknown): Listing {
       : { kind: "unknown" };
   }
   if (saleState === "not_for_sale" || saleState === "sold") return { kind: "not-listed" };
+  // Only a public record names the item's state; a private one leaves it out.
+  if (saleState === undefined && typeof answer.stateCode === "number") return { kind: "unpriced" };
   return { kind: "unknown" };
 }
 

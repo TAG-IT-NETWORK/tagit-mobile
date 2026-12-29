@@ -3,10 +3,11 @@
  * with a thing after they buy it — return it, use its warranty, get it
  * repaired, buy from the brand again, or sell it on.
  *
- * Today the four service agents answer from the item's record through Ask,
- * and say plainly what they cannot do yet: open the brand's own page. That
- * hand-off exists on the web tap page (tagit-services after-sale, brand-saved
- * links on confirmed domains) and comes to the app after its security review.
+ * The four service agents do two things. Right after a tap, they open the
+ * brand's own page for that item, when the brand offers one (src/after-sale;
+ * SEC-RESET-002 section 11, flow A): only on the phone that tapped, for ten
+ * minutes, and only when the person presses the button. Without a fresh tap
+ * they answer from the item's record through Ask, as before.
  *
  * The selling agent never sells on its own: it opens the item's page, where
  * the owner sets the price and confirms on this phone (agent actions that
@@ -16,6 +17,8 @@
  * claim that a tag proves a product genuine, no claim that a warranty moves
  * with the item.
  */
+import type { BrandPage } from "../after-sale/api";
+
 export type AgentId = "return" | "warranty" | "repair" | "shopping" | "selling";
 
 export interface AgentHelper {
@@ -28,8 +31,10 @@ export interface AgentHelper {
   about: string;
   /** The question the agent asks Ask about the picked item; null for selling. */
   question: string | null;
-  /** What it will do and does not do yet: said plainly, never implied. */
-  soon: string | null;
+  /** The brand's own page this agent opens after a tap; null for selling. */
+  page: BrandPage | null;
+  /** How to get to that page, when no fresh tap is on hand. */
+  tapLine: string | null;
   /** Only items the user owns can be picked. */
   ownedOnly: boolean;
 }
@@ -42,7 +47,8 @@ export const AGENTS: readonly AgentHelper[] = [
     line: "How to return an item",
     about: "Pick an item and the agent answers how a return could work for it. It uses the item's record where the record has the facts; the brand's own policy is what counts.",
     question: "How do I return this item?",
-    soon: "Coming next: start the return on the brand's own site, right from here.",
+    page: "return",
+    tapLine: "To start a return on the brand's own site, tap the item's tag first. If the brand offers it, the button shows here for ten minutes.",
     ownedOnly: false,
   },
   {
@@ -52,7 +58,8 @@ export const AGENTS: readonly AgentHelper[] = [
     line: "What an item's warranty covers",
     about: "Pick an item and the agent answers about its warranty. It uses the item's record where the record has the facts; each brand's own policy decides what is covered.",
     question: "What warranty does this item have, and how do I use it?",
-    soon: "Coming next: open the brand's warranty page, right from here.",
+    page: "warranty",
+    tapLine: "To open the brand's own warranty page, tap the item's tag first. If the brand offers it, the button shows here for ten minutes.",
     ownedOnly: false,
   },
   {
@@ -62,7 +69,8 @@ export const AGENTS: readonly AgentHelper[] = [
     line: "Getting an item repaired",
     about: "Pick an item and the agent answers how to get it repaired. It uses the item's record where the record has the facts; the brand's own service is what counts.",
     question: "How can I get this item repaired?",
-    soon: "Coming next: book a repair on the brand's own site, right from here.",
+    page: "repair",
+    tapLine: "To book a repair on the brand's own site, tap the item's tag first. If the brand offers it, the button shows here for ten minutes.",
     ownedOnly: false,
   },
   {
@@ -72,7 +80,8 @@ export const AGENTS: readonly AgentHelper[] = [
     line: "Buying from the brand again",
     about: "Pick an item and the agent tells you more about it and the brand behind it, from the item's record.",
     question: "Where can I buy this again, or something like it from the same brand?",
-    soon: "Coming next: open the brand's own store, right from here.",
+    page: "shop",
+    tapLine: "To open the brand's own store, tap the item's tag first. If the brand offers it, the button shows here for ten minutes.",
     ownedOnly: false,
   },
   {
@@ -82,7 +91,8 @@ export const AGENTS: readonly AgentHelper[] = [
     line: "Selling an item you own",
     about: "Pick an item you own and its page opens. Choose List for sale there: you set the price and confirm on this phone. The agent never sells on its own.",
     question: null,
-    soon: null,
+    page: null,
+    tapLine: null,
     ownedOnly: true,
   },
 ];

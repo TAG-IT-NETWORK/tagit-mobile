@@ -31,6 +31,12 @@ export interface CheckDeps {
   apiUrl: string;
   /** The app-tier key header for the app's own check route. */
   appHeaders: Record<string, string>;
+  /**
+   * This phone's value (src/after-sale/device.ts): which phone opened the
+   * link, so the brand's own pages can open on it and on no other. Null or
+   * absent: the tap is checked all the same.
+   */
+  device?: string | null;
   timeoutMs?: number;
   /** Told when a second try starts, so the screen can say it is still checking. */
   onRetry?: () => void;
@@ -66,7 +72,12 @@ async function tryOnce(sun: SunData, deps: CheckDeps): Promise<TapOutcome | null
     const got = await ask(
       deps,
       `${deps.verifierUrl}/api/verify?picc=${encodeURIComponent(sun.picc)}&cmac=${encodeURIComponent(sun.cmac)}`,
-      { headers: { Accept: "application/json" } },
+      {
+        headers: {
+          Accept: "application/json",
+          ...(deps.device ? { "x-tagit-app-device": deps.device } : {}),
+        },
+      },
     );
     return got === null ? null : outcomeFromShopperServer(got.status, got.body);
   }
