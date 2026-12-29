@@ -227,7 +227,7 @@ OwnerActionsPanel → accountHolding(owner on-chain, phone address, email addres
                      1. one confirmation at a time: a second request is refused while one is open
                      2. the signed-in account must be the address the screen showed
                      3. TAGITCore.getAsset(token in the message).owner must be that account
-                     4. still wanted: dropped if the person left the confirm screen
+                     4. still wanted: dropped if the person left the confirm screen (another tab counts)
                      5. phone unlock: Face ID, fingerprint or passcode                [src/wallet/unlock.ts]
                         no unlock, cancel, or no screen lock = no signature;
                         the prompt's words are built from the message, not taken from the screen

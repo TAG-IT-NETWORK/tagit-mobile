@@ -346,9 +346,19 @@ describe("signing with the email account: the door", () => {
     const hooks = code(HOOKS);
     expect(hooks).toMatch(/if \(phase === "signing" \|\| phase === "submitting"\) return;/);
     expect(hooks).toMatch(
-      /const outcome = await performOwnerAction\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitOwnerAction,\s*now: Date\.now,\s*onPhase: setPhase,\s*stillWanted: \(\) => onScreen\.current,\s*\}\);/,
+      /const outcome = await performOwnerAction\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitOwnerAction,\s*now: Date\.now,\s*onPhase: setPhase,\s*stillWanted: \(\) => timesLeft\.current === visit,\s*\}\);/,
     );
-    // "Still wanted" means the confirm screen is still there.
+    // "Still wanted" means the person has not left the confirm screen since they
+    // asked: not closed it, and not gone to another tab, which keeps it alive.
+    expect(hooks).toMatch(
+      /const timesLeft = useRef\(0\);\s*useFocusEffect\(\s*useCallback\(\s*\(\) => \(\) => \{\s*timesLeft\.current \+= 1;\s*\},\s*\[\],\s*\),\s*\);\s*return timesLeft;/,
+    );
+    expect(count(hooks, /timesLeft\.current (\+=|=) /g)).toBe(1);
+    expect(count(hooks, /const visit = timesLeft\.current;/g)).toBe(2);
+    expect(count(hooks, /stillWanted: /g)).toBe(2);
+    expect(count(hooks, /stillWanted: \(\) => timesLeft\.current === visit,/g)).toBe(2);
+    // Taken when they ask, before anything else is waited for.
+    expect(hooks).toMatch(/setError\(null\);\s*const visit = timesLeft\.current;\s*const outcome = await performOwnerAction\(/);
     expect(hooks).toMatch(
       /const onScreen = useRef\(true\);\s*useEffect\(\(\) => \{\s*onScreen\.current = true;\s*return \(\) => \{\s*onScreen\.current = false;\s*\};\s*\}, \[\]\);/,
     );
@@ -454,7 +464,7 @@ describe("asking the brand to clear a report (SEC-RESET-002 section 11, flow B)"
     expect(withCode(/\bperformClearRequest\b/)).toEqual(["src/owner-actions/clear-request.ts", HOOKS]);
     expect(withCode(/\bsubmitClearRequest\b/)).toEqual(["src/owner-actions/api.ts", HOOKS]);
     expect(hooks).toMatch(
-      /if \(running\.current\) return null;\s*running\.current = true;\s*try \{\s*return await performClearRequest\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitClearRequest,\s*now: Date\.now,\s*onPhase: setBusy,\s*stillWanted: \(\) => onScreen\.current,\s*\}\);\s*\} finally \{\s*running\.current = false;/,
+      /if \(running\.current\) return null;\s*running\.current = true;\s*const visit = timesLeft\.current;\s*try \{\s*return await performClearRequest\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitClearRequest,\s*now: Date\.now,\s*onPhase: setBusy,\s*stillWanted: \(\) => timesLeft\.current === visit,\s*\}\);\s*\} finally \{\s*running\.current = false;/,
     );
   });
 
