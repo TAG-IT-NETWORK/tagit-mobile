@@ -50,8 +50,8 @@ describe("unavailableReason (Manage section stays discoverable)", () => {
     expect(unavailableReason({ ...base, stateCode: STATE.BOUND })).toBeNull();
     expect(unavailableReason({ ...base, pendingRecycle: true })).toBeNull();
   });
-  it("explains flagged / recycled / not-yet-activated", () => {
-    expect(unavailableReason({ ...base, stateCode: STATE.FLAGGED })).toMatch(/flagged/i);
+  it("explains recycled / not-yet-activated; a reported item has its own notice (clear-request.test.ts)", () => {
+    expect(unavailableReason({ ...base, stateCode: STATE.FLAGGED })).toBeNull();
     expect(unavailableReason({ ...base, stateCode: STATE.RECYCLED })).toMatch(/recycled/i);
     expect(unavailableReason({ ...base, stateCode: 1 })).toMatch(/activated/i);
   });

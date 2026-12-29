@@ -15,7 +15,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useOwnerActionsFeed, useSaleState } from "../owner-actions/hooks";
 import { availableActions, unavailableReason } from "../owner-actions/rules";
-import { ACTION_COPY } from "../owner-actions/copy";
+import { ACTION_COPY, CLEAR_COPY } from "../owner-actions/copy";
+import { clearRequestLabel, reportedNotice } from "../owner-actions/clear-request";
 import type { OwnerActionKind } from "../owner-actions/message";
 import { accountHolding, addressOf, type AccountKind } from "../account/accounts";
 import { colors } from "../theme/colors";
@@ -29,6 +30,8 @@ interface Props {
   /** The email account's address, when the person is signed in. */
   emailAddress: string | null;
   onAction: (action: OwnerActionKind, account: AccountKind) => void;
+  /** The holder of a reported item wants to ask the brand to clear it. */
+  onAskToClear: (account: AccountKind) => void;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -38,7 +41,7 @@ const STATUS_LABEL: Record<string, string> = {
   failed: "Failed",
 };
 
-export function OwnerActionsPanel({ tokenId, stateCode, owner, activeAddress, emailAddress, onAction }: Props) {
+export function OwnerActionsPanel({ tokenId, stateCode, owner, activeAddress, emailAddress, onAction, onAskToClear }: Props) {
   const account = accountHolding(owner, activeAddress, emailAddress);
   const holder = account === null ? null : addressOf(account, activeAddress, emailAddress);
   const isOwner = account !== null && holder !== null;
@@ -57,6 +60,7 @@ export function OwnerActionsPanel({ tokenId, stateCode, owner, activeAddress, em
   const ctx = { stateCode, isOwner, saleState: sale.saleState, pendingRecycle: feed.pendingRecycle !== null };
   const actions = availableActions(ctx);
   const reason = unavailableReason(ctx);
+  const reported = reportedNotice(stateCode, isOwner, feed.clearRequest);
   const recent = feed.actions.slice(0, 3);
 
   const pending = feed.pendingRecycle;
@@ -87,6 +91,29 @@ export function OwnerActionsPanel({ tokenId, stateCode, owner, activeAddress, em
         </View>
       ) : null}
 
+      {reported ? (
+        <>
+          <View style={styles.infoRow}>
+            <Ionicons name="alert-circle-outline" size={16} color={colors.warning} />
+            <Text style={styles.infoText}>{reported.text}</Text>
+          </View>
+          {reported.canAsk ? (
+            <Pressable
+              onPress={() => onAskToClear(account)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.btn, styles.ask, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="hand-left-outline" size={20} color={colors.primary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.btnTitle}>{CLEAR_COPY.offer}</Text>
+                <Text style={styles.btnHint}>{CLEAR_COPY.offerHint}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            </Pressable>
+          ) : null}
+        </>
+      ) : null}
+
       <View style={styles.grid}>
         {actions.map((a) => {
           const c = ACTION_COPY[a];
@@ -104,8 +131,17 @@ export function OwnerActionsPanel({ tokenId, stateCode, owner, activeAddress, em
         })}
       </View>
 
-      {recent.length > 0 ? (
+      {recent.length > 0 || feed.clearRequest ? (
         <View style={styles.history}>
+          {feed.clearRequest ? (
+            <View style={styles.historyRow}>
+              <Text style={styles.historyAction}>{CLEAR_COPY.title}</Text>
+              <Text style={styles.historyStatus}>
+                {clearRequestLabel(feed.clearRequest, stateCode)} ·{" "}
+                {new Date(feed.clearRequest.decidedAt ?? feed.clearRequest.createdAt).toLocaleDateString()}
+              </Text>
+            </View>
+          ) : null}
           {recent.map((r) => (
             <View key={r.id} style={styles.historyRow}>
               <Text style={styles.historyAction}>{ACTION_COPY[r.action]?.title ?? r.action}</Text>
@@ -147,6 +183,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
   },
+  ask: { marginBottom: spacing.sm },
   btnTitle: { color: colors.text, fontSize: fontSize.md, fontWeight: "700" },
   btnHint: { color: colors.textMuted, fontSize: fontSize.sm },
   history: { marginTop: spacing.md, gap: spacing.xs },

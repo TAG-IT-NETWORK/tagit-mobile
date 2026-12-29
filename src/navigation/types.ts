@@ -33,6 +33,8 @@ export type VaultStackParamList = {
     action: import("../owner-actions/message").OwnerActionKind;
     account?: import("../account/accounts").AccountKind;
   };
+  /** Ask the brand to clear a report on an item the person holds. `account` as above. */
+  AskToClear: { tokenId: string; assetName?: string; account?: import("../account/accounts").AccountKind };
 };
 
 /**

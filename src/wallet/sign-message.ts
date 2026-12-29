@@ -36,7 +36,8 @@
  * The server checks the holder and the signature again.
  *
  * Nothing here sends or transfers an item: the email account can only sign
- * the five owner actions.
+ * the five owner actions and the request to clear a report, which changes
+ * nothing by itself (SEC-RESET-002 section 11, flow B).
  */
 import { privateKeyToAccount } from "viem/accounts";
 import type { Address, Hex } from "viem";

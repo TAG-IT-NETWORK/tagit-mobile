@@ -356,8 +356,10 @@ describe("signing with the email account: the door", () => {
     expect(hooks).toMatch(
       /if \(outcome\.ok\) \{\s*setResult\(outcome\.view\);\s*setPhase\("done"\);\s*\} else \{\s*setError\(outcome\.error\);\s*setPhase\("error"\);\s*\}/,
     );
-    // Imported and handed over: neither is called from the hook itself.
-    expect(count(hooks, /\bsignOwnerActionMessage\b/g)).toBe(2);
+    // Imported and handed over: neither is called from the hook itself. The
+    // second hand-over is the request to clear a report, pinned below.
+    expect(count(hooks, /\bsignOwnerActionMessage\b/g)).toBe(3);
+    expect(count(hooks, /sign: signOwnerActionMessage,/g)).toBe(2);
     expect(count(hooks, /\bsubmitOwnerAction\b/g)).toBe(2);
     expect(count(hooks, /setPhase\("done"\)/g)).toBe(1);
   });
@@ -438,6 +440,54 @@ describe("signing with the email account: the door", () => {
     for (const path of [DOOR, UNLOCK, SIGNING, RUN]) {
       expect({ path, logs: /console\./.test(source(path)), fetches: /\bfetch\(/.test(source(path)) }).toEqual({ path, logs: false, fetches: false });
     }
+  });
+});
+
+describe("asking the brand to clear a report (SEC-RESET-002 section 11, flow B)", () => {
+  const hooks = code(HOOKS);
+  const panel = code("src/components/OwnerActionsPanel.tsx");
+  const detail = code("src/screens/VaultDetailScreen.tsx");
+  const screen = code("src/screens/ClearRequestScreen.tsx");
+  const rules = code("src/owner-actions/clear-request.ts");
+
+  it("goes through the same door, joined to the tested sign-then-send, one at a time", () => {
+    expect(withCode(/\bperformClearRequest\b/)).toEqual(["src/owner-actions/clear-request.ts", HOOKS]);
+    expect(withCode(/\bsubmitClearRequest\b/)).toEqual(["src/owner-actions/api.ts", HOOKS]);
+    expect(hooks).toMatch(
+      /if \(running\.current\) return null;\s*running\.current = true;\s*try \{\s*return await performClearRequest\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitClearRequest,\s*now: Date\.now,\s*onPhase: setBusy,\s*stillWanted: \(\) => onScreen\.current,\s*\}\);\s*\} finally \{\s*running\.current = false;/,
+    );
+  });
+
+  it("is offered to the holder of a reported item only, by the tested rule", () => {
+    expect(panel).toMatch(/const reported = reportedNotice\(stateCode, isOwner, feed\.clearRequest\);/);
+    expect(panel).toMatch(/\{reported\.canAsk \? \(\s*<Pressable\s*onPress=\{\(\) => onAskToClear\(account\)\}/);
+    expect(count(panel, /onAskToClear\(/g)).toBe(1);
+    expect(detail).toMatch(
+      /onAskToClear=\{\(account\) =>\s*navigation\.navigate\("AskToClear", \{ tokenId: asset\.tokenId, assetName: asset\.name, account \}\)\s*\}/,
+    );
+  });
+
+  it("the screen confirms only with a tap that passed the tested rule, for the account that holds the item", () => {
+    expect(screen).toMatch(/const got = clearTapOf\(outcome, sun, device, tokenId\);\s*if \(got\.ok\) setTap\(got\.tap\);\s*else setProblem\(got\.error\);/);
+    // A tap is set in one place only, and a new reading drops the one before it.
+    expect(count(screen, /setTap\((?!null\))/g)).toBe(1);
+    expect(screen).toMatch(/setProblem\(null\);\s*setTap\(null\);\s*const sun = await reader\.startScan\(\);/);
+    expect(screen).toMatch(/const confirm = async \(\) => \{\s*if \(tap === null\) return;/);
+    expect(screen).toMatch(
+      /await ask\(\{ tokenId, reason, owner, account, tap, prompt: actionPrompt\(REQUEST_CLEAR, tokenId\) \}\);/,
+    );
+    expect(count(screen, /\bask\(/g)).toBe(1);
+    expect(screen).toMatch(/const account: AccountKind = route\.params\.account === "email" \? "email" : "phone";/);
+    expect(screen).toMatch(/const owner = addressOf\(account, activeAddress, emailAddress\) as Address \| null;/);
+    // The value the tag was checked with is the value that is sent.
+    expect(count(screen, /phoneValue\(\)/g)).toBe(1);
+  });
+
+  it("takes no words from the person, and keeps nothing on the phone", () => {
+    for (const text of [screen, rules]) {
+      expect(text).not.toMatch(/TextInput|AsyncStorage|setItem\(|addToHistory|console\./);
+    }
+    expect(rules).not.toMatch(/\bfetch\(/);
   });
 });
 

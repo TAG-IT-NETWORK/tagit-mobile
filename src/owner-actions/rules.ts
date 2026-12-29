@@ -26,7 +26,7 @@ export function availableActions(ctx: OwnerActionContext): OwnerActionKind[] {
   if (ctx.pendingRecycle) return ["cancel-recycle"];
   const s = ctx.stateCode;
   const live = s === STATE.BOUND || s === STATE.ACTIVATED || s === STATE.CLAIMED;
-  if (!live) return []; // FLAGGED → the brand resolves; RECYCLED → terminal; MINTED → not yours yet
+  if (!live) return []; // FLAGGED → the brand resolves (./clear-request.ts asks it to); RECYCLED → terminal; MINTED → not yours yet
   const out: OwnerActionKind[] = [];
   if (s === STATE.CLAIMED) out.push(ctx.saleState === "listed" ? "delist" : "list");
   out.push("flag", "recycle");
@@ -42,7 +42,7 @@ export function unavailableReason(ctx: OwnerActionContext): string | null {
   if (availableActions(ctx).length > 0) return null;
   switch (ctx.stateCode) {
     case STATE.FLAGGED:
-      return "This asset is flagged. The brand is reviewing it — nothing to manage until the report is resolved.";
+      return null; // its own notice, with the request to clear it: ./clear-request.ts
     case STATE.RECYCLED:
       return "This asset has been recycled and retired. No further actions.";
     default:

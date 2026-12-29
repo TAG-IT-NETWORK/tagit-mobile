@@ -4,7 +4,8 @@ import { VaultListScreen } from "../screens/VaultListScreen";
 import { VaultDetailScreen } from "../screens/VaultDetailScreen";
 import { TransferScreen } from "../screens/TransferScreen";
 import { OwnerActionScreen } from "../screens/OwnerActionScreen";
-import { ACTION_COPY } from "../owner-actions/copy";
+import { ClearRequestScreen } from "../screens/ClearRequestScreen";
+import { ACTION_COPY, CLEAR_COPY } from "../owner-actions/copy";
 import { colors } from "../theme/colors";
 import type { VaultStackParamList } from "./types";
 
@@ -40,6 +41,11 @@ export function VaultStackNavigator() {
         name="OwnerAction"
         component={OwnerActionScreen}
         options={({ route }) => ({ title: ACTION_COPY[route.params.action].title })}
+      />
+      <Stack.Screen
+        name="AskToClear"
+        component={ClearRequestScreen}
+        options={{ title: CLEAR_COPY.title }}
       />
     </Stack.Navigator>
   );

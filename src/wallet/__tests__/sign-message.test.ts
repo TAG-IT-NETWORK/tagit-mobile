@@ -7,7 +7,7 @@ import { verifyMessage } from "viem";
 import { signOwnerActionMessage, UnscopedMessageError } from "../sign-message";
 import { KeyMismatchError } from "../signer";
 import { getSigningKey } from "../embedded";
-import { ownerActionMessage } from "../../owner-actions/message";
+import { clearRequestMessage, ownerActionMessage } from "../../owner-actions/message";
 
 const pk = generatePrivateKey();
 const OWNER = privateKeyToAccount(pk).address;
@@ -35,6 +35,15 @@ describe("signOwnerActionMessage", () => {
   it("refuses a non-owner-action message WITHOUT touching the key", async () => {
     await expect(signOwnerActionMessage(OWNER, "Sign in to Example\nnonce: 1", "x")).rejects.toBeInstanceOf(UnscopedMessageError);
     await expect(signOwnerActionMessage(OWNER, MSG + "\nextra: 1", "x")).rejects.toBeInstanceOf(UnscopedMessageError);
+    expect(getSigningKey).not.toHaveBeenCalled();
+  });
+
+  it("signs the request to clear a report, and refuses it when made for another chain, without touching the key", async () => {
+    const ask = clearRequestMessage("55", "got-it-back", 1767009600000);
+    const sig = await signOwnerActionMessage(OWNER, ask, "Confirm");
+    await expect(verifyMessage({ address: OWNER, message: ask, signature: sig })).resolves.toBe(true);
+    (getSigningKey as jest.Mock).mockClear();
+    await expect(signOwnerActionMessage(OWNER, ask.replace("chain: 84532", "chain: 8453"), "x")).rejects.toBeInstanceOf(UnscopedMessageError);
     expect(getSigningKey).not.toHaveBeenCalled();
   });
 
