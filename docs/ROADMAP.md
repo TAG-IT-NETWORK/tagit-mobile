@@ -73,7 +73,7 @@ PRs: app `tagit-mobile#1` (open) · backend `tagit-services#9` ✅ merged · bac
 - [ ] Merge `tagit-mobile#1` once on-device pass is green
 
 ### C. Polish (v1.x)
-- [x] "Report stolen" action on asset detail — shipped 2026-09-10 as an owner action (flag via the relayer; resolve stays on the console). `TAGITRecovery` wiring still open
+- [x] "Report stolen" action on asset detail — shipped 2026-09-10 as an owner action (flag via the relayer; resolve stays on the console; the owner can ask the brand to clear it, SEC-RESET-002 section 11 flow B, 2026-12-29). `TAGITRecovery` wiring still open
 - [ ] Pull-to-refresh + caching on the Vault; skeleton loaders
 - [ ] Wallet backup/export affordance (embedded EOA has no recovery if device lost)
 - [ ] TAG IT branding pass (logo, splash, app icon) to match the dashboard

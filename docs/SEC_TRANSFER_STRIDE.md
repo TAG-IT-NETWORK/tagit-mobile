@@ -227,7 +227,7 @@ OwnerActionsPanel → accountHolding(owner on-chain, phone address, email addres
                      1. one confirmation at a time: a second request is refused while one is open
                      2. the signed-in account must be the address the screen showed
                      3. TAGITCore.getAsset(token in the message).owner must be that account
-                     4. still wanted: dropped if the person left the confirm screen
+                     4. still wanted: dropped if the person left the confirm screen (another tab counts)
                      5. phone unlock: Face ID, fingerprint or passcode                [src/wallet/unlock.ts]
                         no unlock, cancel, or no screen lock = no signature;
                         the prompt's words are built from the message, not taken from the screen
@@ -243,8 +243,42 @@ STRIDE deltas vs. the phone key (the full table is SEC-RESET-002 section 13):
 - **Tampering, one approval used for another action** — the phone shows one prompt at a time (on Android a second request would be answered by the first prompt), so the door lets one email-account confirmation be open at a time and builds the prompt's words from the text that is signed.
 - **Tampering, wrong account** — the door compares the signed-in account with the on-chain owner of the item named in the text, and throws away any signature that does not recover to that account. The server checks both again.
 - **Sign-out** — the signing handle leaves with the kept address, at once. A signature that arrives after a sign-out, or after another account signed in, is thrown away. A new sign-in that fails while a sign-out was still waiting leaves things as after Sign out.
-- **Replay on another chain or host** — unchanged and still open (finding J2): the message names no chain, contract or host.
+- **Replay on another chain or host** — unchanged and still open for these five (finding J2): their message names no chain, contract or host. Every newer action does: see the next addendum.
 
 Import rules (CI greps and `src/account/__tests__/fence.test.ts`, over every extension the bundler takes): only `src/account/session.tsx` imports the provider's kit and names a provider signing call; only `src/wallet/sign-message.ts` may call `signWithEmailAccount`; only `src/owner-actions/hooks.ts` may call the door; only `src/wallet/unlock.ts` imports the phone-unlock module. `src/wallet/embedded.ts`, `signer.ts` and `transfer.ts` are unchanged.
 
 Still forbidden: Send or transfer from the email account, moving items between the two accounts, typed-data signing, any other sign-in method.
+
+---
+
+## Addendum — asking the brand to clear a report (2026-12-29)
+
+Scope: SEC-RESET-002 section 11, flow B (approved 2026-12-26). The holder of a
+REPORTED item asks the brand to clear the report. The request changes nothing:
+the brand's staff decide, with their two approvals, and the item can only go
+back to who holds it. Out of scope and rejected in that design: an owner
+undoing a report alone.
+
+```
+OwnerActionsPanel (reported item, held by this person) → ClearRequestScreen (one of three reasons)
+   ├─ tap: useVerify → checkTag, with this phone's value → clearTapOf               [src/owner-actions/clear-request.ts]
+   │     only this item's own tag, code checked by the server, item still reported
+   └─> useClearRequest.ask()                                                         [src/owner-actions/hooks.ts]
+         └─ performClearRequest: sign, then send; no send without a tap and a signature
+               ├─ clearRequestMessage(token, reason, ts), eight lines                [src/owner-actions/message.ts]
+               │     token · action · params-sha256 · chain · contract · host · ts
+               ├─ signOwnerActionMessage(owner, message, prompt, account)            the same one door, either account
+               └─ POST /api/v1/assets/:id/owner-actions {…, picc, cmac, device}
+                     server: signature ↔ this text ↔ owner · 15-min window · tag code ·
+                     newest tap of that tag, this item, this phone, at most 10 min ago ·
+                     shared limits · tag still bound to the item · FLAGGED on the registry and
+                     held by the signer · no other open request
+```
+
+STRIDE deltas vs. the five owner actions:
+- **Spoofing, a thief with the phone and the item** — can ask, cannot clear. The brand decides, and its staff are told to ask their own customer first when the report was of a theft. Residual, by design: the request itself proves only that somebody has the item, this phone and its unlock.
+- **Tampering / replay elsewhere (findings G2, J2)** — closed for this action: the signed text names the chain, the registry and the server, and all three come from the build (`src/owner-actions/scope.ts`). The signer refuses the text for any other chain, registry, server or reason, and refuses this action in the shorter form. The five older actions keep the shorter text until released apps are gone.
+- **Repudiation** — the server keeps each request and each decision; neither can be changed or deleted.
+- **Information disclosure** — no free text and no contact detail: three fixed reasons. The app is told waiting, cleared, declined or closed, and never the staff's words. The tap and the answer are kept in memory only.
+- **Denial of service** — one open request per item, limits per phone and per owner on the server; the hook sends one at a time.
+- **Honest answers** — when no answer comes back the app says the request may or may not have been sent, never "nothing was sent". When the server does not say how the last request stands, nothing is offered. One exception: for an item its owner keeps private the public answer is empty, so the app offers the request and the server refuses a second one while the first is open.

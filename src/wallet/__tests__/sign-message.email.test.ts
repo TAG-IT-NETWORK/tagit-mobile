@@ -30,7 +30,7 @@ import { KeyMismatchError } from "../signer";
 import { NoScreenLockError, UnlockCancelledError, UnlockFailedError } from "../unlock";
 import { getSigningKey } from "../embedded";
 import { EmailAccountNotReadyError, EmailSignatureError, offerEmailSigner, withdrawEmailSigner } from "../../account/signing";
-import { ownerActionMessage } from "../../owner-actions/message";
+import { clearRequestMessage, ownerActionMessage } from "../../owner-actions/message";
 import { readOnChainAsset } from "../../vault/useOnChainOwner";
 
 const phonePk = generatePrivateKey();
@@ -127,6 +127,30 @@ describe("any text that is not an owner action is refused before either account 
     await expect(signOwnerActionMessage(EMAIL, NOT_AN_ACTION[0], "x", "card" as SigningAccount)).rejects.toBeInstanceOf(
       UnscopedMessageError,
     );
+    nothingWasTouched();
+  });
+});
+
+describe("the request to clear a report, with the email account", () => {
+  const ASK = clearRequestMessage("55", "found-it", TS);
+
+  it("takes the same steps, and the phone's prompt names what is signed", async () => {
+    const signature = await signOwnerActionMessage(EMAIL, ASK, "anything the screen says", "email");
+    expect(order).toEqual(["holder", "unlock", "provider"]);
+    expect(holderRead).toHaveBeenCalledWith("55");
+    expect(unlock.mock.calls[0][0]).toMatchObject({ promptMessage: "Ask to clear the report — item 55" });
+    await expect(verifyMessage({ address: EMAIL, message: ASK, signature })).resolves.toBe(true);
+  });
+
+  it("is refused for an item the account does not hold, and for another server", async () => {
+    holderIs(STRANGER);
+    await expect(signOwnerActionMessage(EMAIL, ASK, "x", "email")).rejects.toBeInstanceOf(ItemNotHeldError);
+    expect(provider).not.toHaveBeenCalled();
+    order = [];
+    holderRead.mockClear();
+    await expect(
+      signOwnerActionMessage(EMAIL, ASK.replace("host: api.tagit.network", "host: evil.example"), "x", "email"),
+    ).rejects.toBeInstanceOf(UnscopedMessageError);
     nothingWasTouched();
   });
 });

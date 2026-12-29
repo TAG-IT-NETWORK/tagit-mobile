@@ -1,7 +1,7 @@
 /** Screen copy per owner action — one place, so the panel, the screen and the
  *  navigator title never disagree. */
-import type { OwnerActionKind, OwnerActionParams } from "./message";
-import { RECYCLE_GRACE_HOURS, ownerActionKindOf, ownerActionTokenId } from "./message";
+import type { ClearReason, OwnerActionKind, OwnerActionParams, SignedKind } from "./message";
+import { RECYCLE_GRACE_HOURS, REQUEST_CLEAR, ownerActionKindOf, ownerActionTokenId } from "./message";
 
 export type ReasonChip = { label: string; value: string };
 
@@ -26,7 +26,7 @@ export const ACTION_COPY: Record<OwnerActionKind, OwnerActionCopy> = {
     title: "Report lost or stolen",
     hint: "Everyone who taps its tag will see it is reported",
     blurb:
-      "The item is marked as reported. Anyone who taps its tag sees that, it can't be sold, and the brand reviews your report. Only the brand can clear it — you can't undo this from the app.",
+      "The item is marked as reported. Anyone who taps its tag sees that, it can't be sold, and the brand reviews your report. Only the brand can clear it. If you find it, you can ask them to from here.",
     icon: "alert-circle-outline",
     tone: "warning",
     confirmLabel: "Report this item",
@@ -84,6 +84,42 @@ export const ACTION_COPY: Record<OwnerActionKind, OwnerActionCopy> = {
   },
 };
 
+/**
+ * Asking the brand to clear a report (SEC-RESET-002 section 11, flow B). It
+ * is a request: nothing here may read as if the owner clears it alone.
+ */
+export const CLEAR_COPY = {
+  title: "Ask to clear the report",
+  /** The button on a reported item's page. */
+  offer: "Found it? Ask the brand to clear the report",
+  offerHint: "You'll need the item in your hand",
+  blurb:
+    "We ask the brand to clear the report. Nothing changes until they answer, and the item stays yours. They may contact you first in their own way.",
+  reasonLabel: "What happened?",
+  reasons: [
+    { label: "Found it", value: "found-it" },
+    { label: "Got it back", value: "got-it-back" },
+    { label: "Reported by mistake", value: "reported-by-mistake" },
+  ] satisfies ReadonlyArray<{ label: string; value: ClearReason }>,
+  tapLine: "First, tap the item's tag, so the brand can see you have it with you.",
+  tapButton: "Tap the item's tag",
+  tapReading: "Hold the top of your phone on the tag…",
+  tapStop: "Stop",
+  tapChecking: "Checking the tag…",
+  tapDone: "Tag checked. Now send your request.",
+  confirmButton: "Ask the brand",
+  sentTitle: "Request sent",
+  sentLine: "The brand will answer. You'll see it on the item's page.",
+  noReader: "This phone can't read tags, so this can't be sent from here.",
+} as const;
+
+/** What to say when a tap cannot be used for the request. */
+export const CLEAR_TAP_PROBLEM = {
+  "other-item": "That tag belongs to another item. Tap the tag on this one.",
+  "not-reported": "This item isn't reported any more. There is nothing to clear.",
+  "not-read": "We couldn't check that tag. Hold the top of your phone on it and try again.",
+} as const;
+
 /** Compose the server's `reason` string from a chip + optional note. */
 export function composeReason(chip: string, note: string): string {
   const n = note.trim();
@@ -120,8 +156,9 @@ export function actionParams(action: OwnerActionKind, form: ActionForm): OwnerAc
 }
 
 /** The line the phone's unlock prompt shows for an action on an item. */
-export function actionPrompt(action: OwnerActionKind, tokenId: string): string {
-  return `${ACTION_COPY[action].title} — item ${tokenId}`;
+export function actionPrompt(action: SignedKind, tokenId: string): string {
+  const title = action === REQUEST_CLEAR ? CLEAR_COPY.title : ACTION_COPY[action].title;
+  return `${title} — item ${tokenId}`;
 }
 
 /**

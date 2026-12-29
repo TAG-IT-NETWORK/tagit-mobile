@@ -346,9 +346,19 @@ describe("signing with the email account: the door", () => {
     const hooks = code(HOOKS);
     expect(hooks).toMatch(/if \(phase === "signing" \|\| phase === "submitting"\) return;/);
     expect(hooks).toMatch(
-      /const outcome = await performOwnerAction\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitOwnerAction,\s*now: Date\.now,\s*onPhase: setPhase,\s*stillWanted: \(\) => onScreen\.current,\s*\}\);/,
+      /const outcome = await performOwnerAction\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitOwnerAction,\s*now: Date\.now,\s*onPhase: setPhase,\s*stillWanted: \(\) => timesLeft\.current === visit,\s*\}\);/,
     );
-    // "Still wanted" means the confirm screen is still there.
+    // "Still wanted" means the person has not left the confirm screen since they
+    // asked: not closed it, and not gone to another tab, which keeps it alive.
+    expect(hooks).toMatch(
+      /const timesLeft = useRef\(0\);\s*useFocusEffect\(\s*useCallback\(\s*\(\) => \(\) => \{\s*timesLeft\.current \+= 1;\s*\},\s*\[\],\s*\),\s*\);\s*return timesLeft;/,
+    );
+    expect(count(hooks, /timesLeft\.current (\+=|=) /g)).toBe(1);
+    expect(count(hooks, /const visit = timesLeft\.current;/g)).toBe(2);
+    expect(count(hooks, /stillWanted: /g)).toBe(2);
+    expect(count(hooks, /stillWanted: \(\) => timesLeft\.current === visit,/g)).toBe(2);
+    // Taken when they ask, before anything else is waited for.
+    expect(hooks).toMatch(/setError\(null\);\s*const visit = timesLeft\.current;\s*const outcome = await performOwnerAction\(/);
     expect(hooks).toMatch(
       /const onScreen = useRef\(true\);\s*useEffect\(\(\) => \{\s*onScreen\.current = true;\s*return \(\) => \{\s*onScreen\.current = false;\s*\};\s*\}, \[\]\);/,
     );
@@ -356,8 +366,10 @@ describe("signing with the email account: the door", () => {
     expect(hooks).toMatch(
       /if \(outcome\.ok\) \{\s*setResult\(outcome\.view\);\s*setPhase\("done"\);\s*\} else \{\s*setError\(outcome\.error\);\s*setPhase\("error"\);\s*\}/,
     );
-    // Imported and handed over: neither is called from the hook itself.
-    expect(count(hooks, /\bsignOwnerActionMessage\b/g)).toBe(2);
+    // Imported and handed over: neither is called from the hook itself. The
+    // second hand-over is the request to clear a report, pinned below.
+    expect(count(hooks, /\bsignOwnerActionMessage\b/g)).toBe(3);
+    expect(count(hooks, /sign: signOwnerActionMessage,/g)).toBe(2);
     expect(count(hooks, /\bsubmitOwnerAction\b/g)).toBe(2);
     expect(count(hooks, /setPhase\("done"\)/g)).toBe(1);
   });
@@ -438,6 +450,63 @@ describe("signing with the email account: the door", () => {
     for (const path of [DOOR, UNLOCK, SIGNING, RUN]) {
       expect({ path, logs: /console\./.test(source(path)), fetches: /\bfetch\(/.test(source(path)) }).toEqual({ path, logs: false, fetches: false });
     }
+  });
+});
+
+describe("asking the brand to clear a report (SEC-RESET-002 section 11, flow B)", () => {
+  const hooks = code(HOOKS);
+  const panel = code("src/components/OwnerActionsPanel.tsx");
+  const detail = code("src/screens/VaultDetailScreen.tsx");
+  const screen = code("src/screens/ClearRequestScreen.tsx");
+  const rules = code("src/owner-actions/clear-request.ts");
+
+  it("goes through the same door, joined to the tested sign-then-send, one at a time", () => {
+    expect(withCode(/\bperformClearRequest\b/)).toEqual(["src/owner-actions/clear-request.ts", HOOKS]);
+    expect(withCode(/\bsubmitClearRequest\b/)).toEqual(["src/owner-actions/api.ts", HOOKS]);
+    expect(hooks).toMatch(
+      /if \(running\.current\) return null;\s*running\.current = true;\s*const visit = timesLeft\.current;\s*try \{\s*return await performClearRequest\(input, \{\s*sign: signOwnerActionMessage,\s*submit: submitClearRequest,\s*now: Date\.now,\s*onPhase: setBusy,\s*stillWanted: \(\) => timesLeft\.current === visit,\s*\}\);\s*\} finally \{\s*running\.current = false;/,
+    );
+  });
+
+  it("is offered to the holder of a reported item only, by the tested rule", () => {
+    expect(panel).toMatch(/const reported = reportedNotice\(stateCode, isOwner, feed\.clearRequest\);/);
+    expect(panel).toMatch(/\{reported\.canAsk \? \(\s*<Pressable\s*onPress=\{\(\) => onAskToClear\(account\)\}/);
+    expect(count(panel, /onAskToClear\(/g)).toBe(1);
+    expect(detail).toMatch(
+      /onAskToClear=\{\(account\) =>\s*navigation\.navigate\("AskToClear", \{ tokenId: asset\.tokenId, assetName: asset\.name, account \}\)\s*\}/,
+    );
+  });
+
+  it("the screen confirms only with a tap that passed the tested rule, for the account that holds the item", () => {
+    expect(screen).toMatch(/const got = clearTapOf\(outcome, sun, device, tokenId, at\);\s*if \(got\.ok\) setTap\(got\.tap\);\s*else setProblem\(got\.error\);/);
+    // A tap is set in one place only, and a new reading drops the one before it.
+    expect(count(screen, /setTap\((?!null\))/g)).toBe(1);
+    expect(screen).toMatch(/setProblem\(null\);\s*setTap\(null\);\s*const sun = await reader\.startScan\(\);/);
+    expect(screen).toMatch(/const confirm = async \(\) => \{\s*if \(tap === null\) return;/);
+    expect(screen).toMatch(
+      /await ask\(\{ tokenId, reason, owner, account, tap, prompt: actionPrompt\(REQUEST_CLEAR, tokenId\) \}\);/,
+    );
+    expect(count(screen, /\bask\(/g)).toBe(1);
+    expect(screen).toMatch(/const account: AccountKind = route\.params\.account === "email" \? "email" : "phone";/);
+    expect(screen).toMatch(/const owner = addressOf\(account, activeAddress, emailAddress\) as Address \| null;/);
+    // The value the tag was checked with is the value that is sent.
+    expect(count(screen, /phoneValue\(\)/g)).toBe(1);
+  });
+
+  it("stops reading when the screen is left, and does nothing after that", () => {
+    expect(screen).toMatch(/stopReading\.current = reading \? reader\.cancel : null;\s*useFocusEffect\(useCallback\(\(\) => \(\) => stopReading\.current\?\.\(\), \[\]\)\);/);
+    expect(screen).toMatch(/if \(sun === null \|\| !onScreen\.current\) return;/);
+    expect(screen).toMatch(/if \(!onScreen\.current\) return;\s*setChecking\(false\);\s*const got = clearTapOf/);
+    expect(screen).toMatch(/if \(outcome === null \|\| !onScreen\.current\) return;/);
+    // The tap is as old as its reading, not as its check.
+    expect(screen).toMatch(/const at = Date\.now\(\);\s*setChecking\(true\);\s*startTap\(sun, at, async \(\) => \[\]\);/);
+  });
+
+  it("takes no words from the person, and keeps nothing on the phone", () => {
+    for (const text of [screen, rules]) {
+      expect(text).not.toMatch(/TextInput|AsyncStorage|setItem\(|addToHistory|console\./);
+    }
+    expect(rules).not.toMatch(/\bfetch\(/);
   });
 });
 

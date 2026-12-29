@@ -133,6 +133,9 @@ export function VaultDetailScreen({ route, navigation }: Props) {
         onAction={(action, account) =>
           navigation.navigate("OwnerAction", { tokenId: asset.tokenId, assetName: asset.name, action, account })
         }
+        onAskToClear={(account) =>
+          navigation.navigate("AskToClear", { tokenId: asset.tokenId, assetName: asset.name, account })
+        }
       />
 
       {asset.attributes && asset.attributes.length > 0 ? (
