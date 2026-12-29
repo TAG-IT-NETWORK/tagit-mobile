@@ -82,8 +82,13 @@ export async function fetchOwnerActions(tokenId: string, owner: string): Promise
     headers: { Accept: "application/json" },
   });
   if (!res.ok) throw await errorFrom(res);
-  const body = (await res.json()) as { actions?: OwnerActionView[]; clearRequest?: unknown };
-  return { actions: Array.isArray(body.actions) ? body.actions : [], clearRequest: readClearRequest(body.clearRequest) };
+  const body = (await res.json()) as { actions?: OwnerActionView[]; clearRequest?: unknown; restricted?: unknown };
+  return {
+    actions: Array.isArray(body.actions) ? body.actions : [],
+    // For an item its owner keeps private this public answer says nothing at
+    // all. Its owner can still ask: the server refuses a second open request.
+    clearRequest: body.restricted === true ? null : readClearRequest(body.clearRequest),
+  };
 }
 
 export interface SubmitOwnerActionRequest {

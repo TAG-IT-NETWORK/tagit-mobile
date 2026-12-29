@@ -468,7 +468,7 @@ describe("asking the brand to clear a report (SEC-RESET-002 section 11, flow B)"
   });
 
   it("the screen confirms only with a tap that passed the tested rule, for the account that holds the item", () => {
-    expect(screen).toMatch(/const got = clearTapOf\(outcome, sun, device, tokenId\);\s*if \(got\.ok\) setTap\(got\.tap\);\s*else setProblem\(got\.error\);/);
+    expect(screen).toMatch(/const got = clearTapOf\(outcome, sun, device, tokenId, at\);\s*if \(got\.ok\) setTap\(got\.tap\);\s*else setProblem\(got\.error\);/);
     // A tap is set in one place only, and a new reading drops the one before it.
     expect(count(screen, /setTap\((?!null\))/g)).toBe(1);
     expect(screen).toMatch(/setProblem\(null\);\s*setTap\(null\);\s*const sun = await reader\.startScan\(\);/);
@@ -481,6 +481,15 @@ describe("asking the brand to clear a report (SEC-RESET-002 section 11, flow B)"
     expect(screen).toMatch(/const owner = addressOf\(account, activeAddress, emailAddress\) as Address \| null;/);
     // The value the tag was checked with is the value that is sent.
     expect(count(screen, /phoneValue\(\)/g)).toBe(1);
+  });
+
+  it("stops reading when the screen is left, and does nothing after that", () => {
+    expect(screen).toMatch(/stopReading\.current = reading \? reader\.cancel : null;\s*useFocusEffect\(useCallback\(\(\) => \(\) => stopReading\.current\?\.\(\), \[\]\)\);/);
+    expect(screen).toMatch(/if \(sun === null \|\| !onScreen\.current\) return;/);
+    expect(screen).toMatch(/if \(!onScreen\.current\) return;\s*setChecking\(false\);\s*const got = clearTapOf/);
+    expect(screen).toMatch(/if \(outcome === null \|\| !onScreen\.current\) return;/);
+    // The tap is as old as its reading, not as its check.
+    expect(screen).toMatch(/const at = Date\.now\(\);\s*setChecking\(true\);\s*startTap\(sun, at, async \(\) => \[\]\);/);
   });
 
   it("takes no words from the person, and keeps nothing on the phone", () => {

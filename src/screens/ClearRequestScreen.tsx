@@ -7,10 +7,11 @@
  * screen reads the tag, shows where things stand and joins the two steps:
  * the confirm button works only with a tap of this item's tag in hand.
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { Address } from "viem";
+import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useWallet } from "../wallet/useWallet";
 import { useAccountStore } from "../account/store";
@@ -50,10 +51,11 @@ export function ClearRequestScreen({ route, navigation }: Props) {
   const [sent, setSent] = useState(false);
 
   const reading = reader.phase === "scanning";
-  // Someone who leaves while the phone is waiting for a tag stops the reading.
+  // Someone who leaves while the phone is waiting for a tag stops the reading,
+  // also when they only change tabs: another screen may want the next tap.
   const stopReading = useRef<(() => void) | null>(null);
   stopReading.current = reading ? reader.cancel : null;
-  useEffect(() => () => stopReading.current?.(), []);
+  useFocusEffect(useCallback(() => () => stopReading.current?.(), []));
 
   if (!owner) {
     return (
@@ -72,9 +74,10 @@ export function ClearRequestScreen({ route, navigation }: Props) {
     setTap(null);
     const sun = await reader.startScan();
     if (sun === null || !onScreen.current) return;
+    const at = Date.now();
     setChecking(true);
     // The tap an agent's page may still hold is not this phone's last one any more.
-    startTap(sun, Date.now(), async () => []);
+    startTap(sun, at, async () => []);
     // The check tells the server which phone tapped; the request is held to it.
     const device = await phoneValue();
     const outcome = await checkTag(sun, {
@@ -86,7 +89,7 @@ export function ClearRequestScreen({ route, navigation }: Props) {
     });
     if (!onScreen.current) return;
     setChecking(false);
-    const got = clearTapOf(outcome, sun, device, tokenId);
+    const got = clearTapOf(outcome, sun, device, tokenId, at);
     if (got.ok) setTap(got.tap);
     else setProblem(got.error);
   };

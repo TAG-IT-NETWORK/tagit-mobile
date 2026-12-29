@@ -52,7 +52,7 @@ const view = (over: Partial<ClearRequestView> = {}): ClearRequestView => ({
 
 describe("the tap", () => {
   it("of the reported item's own tag, checked with this phone's value, can be used", () => {
-    expect(clearTapOf(outcome(), sun, DEVICE, "65")).toEqual({ ok: true, tap: { picc: PICC, cmac: CMAC, device: DEVICE } });
+    expect(clearTapOf(outcome(), sun, DEVICE, "65", NOW)).toEqual({ ok: true, tap: { picc: PICC, cmac: CMAC, device: DEVICE, at: NOW } });
   });
 
   it.each([
@@ -66,7 +66,7 @@ describe("the tap", () => {
     ["a tag that shows its id in the clear", outcome(), { ...sun, format: "plaintext" as const }, DEVICE, "not-read"],
     ["a reading without its code", outcome(), { ...sun, cmac: "" }, DEVICE, "not-read"],
   ] as const)("%s cannot", (_name, checked, read, device, why) => {
-    expect(clearTapOf(checked, read, device, "65")).toEqual({ ok: false, error: CLEAR_TAP_PROBLEM[why] });
+    expect(clearTapOf(checked, read, device, "65", NOW)).toEqual({ ok: false, error: CLEAR_TAP_PROBLEM[why] });
   });
 });
 
@@ -75,7 +75,7 @@ const input = (over: Partial<ClearRequestInput> = {}): ClearRequestInput => ({
   reason: "found-it",
   owner: OWNER,
   account: "phone",
-  tap: { picc: PICC, cmac: CMAC, device: DEVICE },
+  tap: { picc: PICC, cmac: CMAC, device: DEVICE, at: NOW - 60_000 },
   prompt: "Ask to clear the report — item 65",
   ...over,
 });
@@ -114,6 +114,21 @@ describe("the request", () => {
     expect((await performClearRequest(input(), s.all)).ok).toBe(false);
     expect(s.submit).not.toHaveBeenCalled();
     expect(s.phases).toEqual(["signing"]);
+  });
+
+  it.each([
+    ["ten minutes old", NOW - 10 * 60_000],
+    ["from the future (the clock was set back)", NOW + 1],
+  ])("a tap that is %s: the phone is not asked to unlock, and nothing is sent", async (_name, at) => {
+    const s = steps();
+    expect(await performClearRequest(input({ tap: { picc: PICC, cmac: CMAC, device: DEVICE, at } }), s.all)).toEqual({
+      ok: false,
+      error: expect.stringMatching(/ten minutes after a tap.*Tap the item's tag again/),
+      tapAgain: true,
+    });
+    expect(s.sign).not.toHaveBeenCalled();
+    expect(s.submit).not.toHaveBeenCalled();
+    expect(s.phases).toEqual([]);
   });
 
   const refused = async (error: unknown) => {
@@ -196,6 +211,9 @@ describe("what goes over the wire", () => {
     expect((await fetchOwnerActions("65", OWNER)).clearRequest).toBeNull();
     answers({ ok: true, actions: [] });
     expect(await fetchOwnerActions("65", OWNER)).toEqual({ actions: [], clearRequest: undefined });
+    // An item kept private: the public answer is empty, and its owner can still ask.
+    answers({ ok: true, tokenId: "65", restricted: true, actions: [] });
+    expect(await fetchOwnerActions("65", OWNER)).toEqual({ actions: [], clearRequest: null });
     for (const odd of ["open", 5, {}, view({ status: "maybe" as never }), view({ reason: "because" as never })]) {
       expect(readClearRequest(odd)).toBeUndefined();
     }

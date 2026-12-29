@@ -12,6 +12,7 @@
  */
 import type { Address } from "viem";
 import type { AccountKind } from "../account/accounts";
+import { stillFresh } from "../after-sale/fresh-tap";
 import type { TapOutcome } from "../tap/outcome";
 import type { SunData } from "../types/nfc";
 import type { ClearRequestView, SubmitClearRequest } from "./api";
@@ -25,6 +26,8 @@ export interface ClearTap {
   picc: string;
   cmac: string;
   device: string;
+  /** When the tag was read, on this phone's clock. */
+  at: number;
 }
 
 /**
@@ -37,13 +40,14 @@ export function clearTapOf(
   sun: SunData,
   device: string | null,
   tokenId: string,
+  at: number,
 ): { ok: true; tap: ClearTap } | { ok: false; error: string } {
   const no = (why: keyof typeof CLEAR_TAP_PROBLEM) => ({ ok: false as const, error: CLEAR_TAP_PROBLEM[why] });
   if (outcome.kind !== "tap" || outcome.record === null) return no("not-read");
   if (outcome.record !== tokenId) return no("other-item");
   if (outcome.state !== "reported") return no("not-reported");
   if (device === null || sun.format !== "encrypted" || !sun.picc || !sun.cmac) return no("not-read");
-  return { ok: true, tap: { picc: sun.picc, cmac: sun.cmac, device } };
+  return { ok: true, tap: { picc: sun.picc, cmac: sun.cmac, device, at } };
 }
 
 export interface ClearRequestInput {
@@ -70,6 +74,8 @@ export type ClearRequestOutcome =
 
 const TAP_IS_OVER = new Set(["TAP_WINDOW_CLOSED", "TAG_NOT_THIS_ITEM", "TAP_CODE_INVALID"]);
 
+const TAP_OVER = "This works for ten minutes after a tap, on the phone that tapped. Tap the item's tag again.";
+
 /** The server's answer in words, and whether a new tap is needed. */
 function refusal(e: unknown): { error: string; tapAgain: boolean } {
   if (!(e instanceof Error) || e.name !== "OwnerActionsApiError") {
@@ -78,7 +84,7 @@ function refusal(e: unknown): { error: string; tapAgain: boolean } {
   }
   const code = e.message;
   if (TAP_IS_OVER.has(code)) {
-    return { error: "This works for ten minutes after a tap, on the phone that tapped. Tap the item's tag again.", tapAgain: true };
+    return { error: TAP_OVER, tapAgain: true };
   }
   if (code === "CLEAR_REQUEST_OPEN") return { error: "The brand already has your request. You'll see their answer on the item's page.", tapAgain: false };
   if (code === "ITEM_NOT_REPORTED") return { error: CLEAR_TAP_PROBLEM["not-reported"], tapAgain: false };
@@ -94,8 +100,12 @@ function refusal(e: unknown): { error: string; tapAgain: boolean } {
   }
 }
 
-/** Sign, then send. Nothing is sent without a signature in hand. */
+/**
+ * Sign, then send. Nothing is sent without a signature in hand, and nobody is
+ * asked to unlock the phone for a tap the server would not take any more.
+ */
 export async function performClearRequest(input: ClearRequestInput, steps: ClearRequestSteps): Promise<ClearRequestOutcome> {
+  if (!stillFresh(input.tap, steps.now())) return { ok: false, error: TAP_OVER, tapAgain: true };
   steps.onPhase("signing");
   const timestamp = steps.now();
   let signature: string;

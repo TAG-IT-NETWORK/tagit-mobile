@@ -281,4 +281,4 @@ STRIDE deltas vs. the five owner actions:
 - **Repudiation** — the server keeps each request and each decision; neither can be changed or deleted.
 - **Information disclosure** — no free text and no contact detail: three fixed reasons. The app is told waiting, cleared, declined or closed, and never the staff's words. The tap and the answer are kept in memory only.
 - **Denial of service** — one open request per item, limits per phone and per owner on the server; the hook sends one at a time.
-- **Honest answers** — when no answer comes back the app says the request may or may not have been sent, never "nothing was sent". When the server does not say how the last request stands, nothing is offered.
+- **Honest answers** — when no answer comes back the app says the request may or may not have been sent, never "nothing was sent". When the server does not say how the last request stands, nothing is offered. One exception: for an item its owner keeps private the public answer is empty, so the app offers the request and the server refuses a second one while the first is open.
