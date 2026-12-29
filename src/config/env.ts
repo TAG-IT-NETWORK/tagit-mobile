@@ -17,7 +17,8 @@ export const API_URL =
 export const API_KEY = process.env.EXPO_PUBLIC_API_KEY ?? "";
 /**
  * App-tier key for the consumer-app surface of tagit-services: POST
- * /api/v1/ask, POST /api/v1/verify and /api/v1/wallet/email/*. Injected at
+ * /api/v1/ask, POST /api/v1/verify, /api/v1/wallet/email/* and
+ * /api/v1/app/after-sale/*. Injected at
  * build time from the EAS environment (EXPO_PUBLIC_ASK_KEY) — never committed.
  * Low privilege by design: it unlocks nothing else on the server.
  */
