@@ -20,14 +20,18 @@ export type ItemServicesView =
 /** The states a brand's page can be opened for: released or owned. */
 const OPEN_STATES = new Set(["ACTIVATED", "CLAIMED"]);
 
+/** Whether an item like this can have the brand's pages at all: released or owned, and not kept private. */
+export function canHaveServices(item: { stateCode: number; restricted?: boolean }): boolean {
+  // A private item's brand page would tell what its owner hides (fresh-tap.ts).
+  return item.restricted !== true && OPEN_STATES.has(LIFECYCLE_STATES[item.stateCode] ?? "");
+}
+
 export function itemServicesView(
   tap: FreshTap | null,
   item: { tokenId: string; stateCode: number; restricted?: boolean },
   now: number,
 ): ItemServicesView {
-  // A private item's brand page would tell what its owner hides (fresh-tap.ts).
-  if (item.restricted === true) return { kind: "hidden" };
-  if (!OPEN_STATES.has(LIFECYCLE_STATES[item.stateCode] ?? "")) return { kind: "hidden" };
+  if (!canHaveServices(item)) return { kind: "hidden" };
   if (tap === null || tap.record !== item.tokenId || !stillFresh(tap, now)) return { kind: "tap-first" };
   return tap.pages.length > 0 ? { kind: "ready", tap } : { kind: "tapped" };
 }

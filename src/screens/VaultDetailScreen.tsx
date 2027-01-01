@@ -4,22 +4,25 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  ActivityIndicator,
   Pressable,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { NavigationProp } from "@react-navigation/native";
-import { useAssetDetail } from "../vault/useVault";
+import { useAssetDetail, useAssetHistory, useKnownItem } from "../vault/useVault";
 import { useOnChainOwner } from "../vault/useOnChainOwner";
-import { detailImageUri } from "../vault/display";
+import { detailImageUri, gridImageUri, knownHeroUri } from "../vault/display";
 import { AssetImage } from "../components/AssetImage";
+import { HoloGlaze } from "../components/design/HoloGlaze";
+import { Skeleton } from "../components/design/Skeleton";
 import { usePhotoRatio } from "../hooks/usePhotoRatio";
+import { useReducedMotion } from "../hooks/useReducedMotion";
 import { useWallet } from "../wallet/useWallet";
 import { useAccountStore } from "../account/store";
 import { ItemServices } from "../components/ItemServices";
 import { ProvenanceTimeline, historyWhen } from "../components/ProvenanceTimeline";
 import { OwnerActionsPanel } from "../components/OwnerActionsPanel";
+import { canHaveServices } from "../vault/services";
 import { historyLines } from "../vault/history";
 import { stateColor, stateLabel } from "../vault/lifecycle";
 import { STATE_CLAIMED } from "../wallet/transfer";
@@ -32,12 +35,21 @@ type Props = NativeStackScreenProps<VaultStackParamList, "AssetDetail">;
 
 export function VaultDetailScreen({ route, navigation }: Props) {
   const { tokenId, refresh } = route.params;
-  const { asset, loading, error } = useAssetDetail(tokenId, refresh);
+  const { asset, seen, loading, error, retry } = useAssetDetail(tokenId, refresh);
+  // Until this visit's details (`asset`) are here, the page shows what it has:
+  // those of an earlier visit (`seen`), or what My items knows. Only shown:
+  // who may do what is decided from `asset` and the chain, never from these.
+  const known = useKnownItem(tokenId);
+  const shown = seen ?? known;
+  const heroUri = seen ? detailImageUri(seen) : known ? knownHeroUri(known) : undefined;
+  const reducedMotion = useReducedMotion();
   // The photo's box takes the photo's own shape, so it is never cropped.
-  const [heroRatio, onHeroSize] = usePhotoRatio(asset ? detailImageUri(asset) : undefined);
+  const [heroRatio, onHeroSize] = usePhotoRatio(heroUri);
   const [techOpen, setTechOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const history = useMemo(() => historyLines(asset?.provenance ?? []), [asset?.provenance]);
+  // The history takes the server some seconds: it has its own row, and the page never waits for it.
+  const { events, loading: historyLoading, failed: historyFailed, retry: retryHistory } = useAssetHistory(tokenId, refresh);
+  const history = useMemo(() => historyLines(events ?? []), [events]);
   const { activeAddress } = useWallet();
   // The email account's address, for the Manage section only. Send below
   // stays with this phone's key: nothing is sent from the email account.
@@ -71,24 +83,25 @@ export function VaultDetailScreen({ route, navigation }: Props) {
     navigation.getParent<NavigationProp<RootTabParamList>>()?.navigate("Tap", { screen: "Home", pop: true });
   };
 
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
-  }
-  if (error || !asset) {
+  if (!shown && !loading) {
     return (
       <View style={styles.center}>
         <Text style={styles.error}>{error ?? "Item not found"}</Text>
+        <Pressable onPress={retry} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.retry}>Try again</Text>
+        </Pressable>
       </View>
     );
   }
 
-  const badge = stateColor(asset.stateCode);
-  const heroUri = detailImageUri(asset);
+  const shownState = (asset ? onChain?.stateCode : undefined) ?? shown?.stateCode ?? 0;
+  const badge = stateColor(shownState);
   const latest = history[history.length - 1];
+  const historyLine = historyFailed
+    ? "We couldn't load it just now."
+    : latest
+      ? `${latest.text} · ${historyWhen(latest)}`
+      : "No history available yet.";
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
@@ -98,26 +111,65 @@ export function VaultDetailScreen({ route, navigation }: Props) {
           { aspectRatio: heroRatio },
         ]}
       >
-        <AssetImage
-          uri={heroUri}
-          blurhash={asset.blurhash}
-          recyclingKey={asset.tokenId}
-          style={styles.image}
-          fallbackIconSize={64}
-          onSize={onHeroSize}
-        />
+        {shown ? (
+          <AssetImage
+            key={tokenId}
+            uri={heroUri}
+            blurhash={shown.blurhash}
+            preview={known ? gridImageUri(known) : undefined}
+            recyclingKey={tokenId}
+            style={styles.image}
+            fallbackIconSize={64}
+            onSize={onHeroSize}
+          />
+        ) : null}
+        <HoloGlaze active={loading && !seen} reducedMotion={reducedMotion} />
       </View>
 
-      <View style={styles.titleRow}>
-        <Text style={styles.title}>{asset.name ?? `Item ${asset.tokenId}`}</Text>
-        <View style={[styles.badge, { backgroundColor: badge + "22", borderColor: badge }]}>
-          <Text style={[styles.badgeText, { color: badge }]}>{stateLabel(asset.stateCode)}</Text>
+      {shown ? (
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>{shown.name ?? `Item ${tokenId}`}</Text>
+          <View style={[styles.badge, { backgroundColor: badge + "22", borderColor: badge }]}>
+            <Text style={[styles.badgeText, { color: badge }]}>{stateLabel(shownState)}</Text>
+          </View>
         </View>
-      </View>
+      ) : (
+        <View style={styles.titleRow}>
+          <Skeleton width="70%" height={28} reducedMotion={reducedMotion} />
+        </View>
+      )}
 
-      {asset.description ? <Text style={styles.description}>{asset.description}</Text> : null}
+      {loading && !seen ? (
+        <View accessible accessibilityLabel="Loading the item's details" style={styles.waiting}>
+          <Skeleton height={16} reducedMotion={reducedMotion} />
+          <Skeleton height={16} reducedMotion={reducedMotion} />
+          <Skeleton width="60%" height={16} reducedMotion={reducedMotion} />
+        </View>
+      ) : null}
 
-      <ItemServices tokenId={asset.tokenId} stateCode={stateCode} restricted={asset.restricted} onTap={goTap} />
+      {/* There is something to show, but this visit's details did not come. */}
+      {!asset && !loading ? (
+        <View style={styles.missing}>
+          <Text style={styles.missingText}>
+            {seen ? "We couldn't check this item again just now." : "We couldn't load the rest of this item just now."}
+          </Text>
+          <Pressable onPress={retry} hitSlop={8} accessibilityRole="button">
+            <Text style={styles.retry}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {seen?.description ? <Text style={styles.description}>{seen.description}</Text> : null}
+
+      {/* The brand's card waits for this visit's details; its place is kept when there may be one. */}
+      {loading && (!shown || canHaveServices(shown)) ? (
+        <View style={styles.waitingCard}>
+          <Skeleton height={158} round={18} reducedMotion={reducedMotion} />
+        </View>
+      ) : null}
+      {asset ? (
+        <ItemServices tokenId={asset.tokenId} stateCode={stateCode} restricted={asset.restricted} onTap={goTap} />
+      ) : null}
 
       <Pressable
         onPress={askAboutThis}
@@ -137,25 +189,27 @@ export function VaultDetailScreen({ route, navigation }: Props) {
         </Pressable>
       ) : null}
 
-      <OwnerActionsPanel
-        tokenId={asset.tokenId}
-        stateCode={stateCode}
-        owner={owner}
-        activeAddress={activeAddress}
-        emailAddress={emailAddress}
-        onAction={(action, account) =>
-          navigation.navigate("OwnerAction", { tokenId: asset.tokenId, assetName: asset.name, action, account })
-        }
-        onAskToClear={(account) =>
-          navigation.navigate("AskToClear", { tokenId: asset.tokenId, assetName: asset.name, account })
-        }
-      />
+      {asset ? (
+        <OwnerActionsPanel
+          tokenId={asset.tokenId}
+          stateCode={stateCode}
+          owner={owner}
+          activeAddress={activeAddress}
+          emailAddress={emailAddress}
+          onAction={(action, account) =>
+            navigation.navigate("OwnerAction", { tokenId: asset.tokenId, assetName: asset.name, action, account })
+          }
+          onAskToClear={(account) =>
+            navigation.navigate("AskToClear", { tokenId: asset.tokenId, assetName: asset.name, account })
+          }
+        />
+      ) : null}
 
-      {asset.attributes && asset.attributes.length > 0 ? (
+      {seen?.attributes && seen.attributes.length > 0 ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Details</Text>
           <View style={styles.attrs}>
-            {asset.attributes.map((a, i) => (
+            {seen.attributes.map((a, i) => (
               <View key={`${a.trait_type}-${i}`} style={styles.attr}>
                 <Text style={styles.attrType}>{a.trait_type}</Text>
                 <Text style={styles.attrValue}>{String(a.value)}</Text>
@@ -174,27 +228,36 @@ export function VaultDetailScreen({ route, navigation }: Props) {
       >
         <View style={styles.historyHead}>
           <Text style={styles.historyTitle}>History</Text>
-          {!historyOpen ? (
-            <Text style={styles.historyLatest}>
-              {latest ? `${latest.text} · ${historyWhen(latest)}` : "No history available yet."}
-            </Text>
+          {historyLoading ? (
+            <View accessible accessibilityLabel="Loading the history" style={styles.historyWaiting}>
+              <Skeleton width="65%" height={14} reducedMotion={reducedMotion} />
+            </View>
+          ) : !historyOpen || historyFailed ? (
+            <Text style={styles.historyLatest}>{historyLine}</Text>
           ) : null}
         </View>
         <Ionicons name={historyOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
       </Pressable>
-      {historyOpen ? <ProvenanceTimeline lines={history} /> : null}
+      {historyOpen && historyFailed ? (
+        <Pressable onPress={retryHistory} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.retry}>Try again</Text>
+        </Pressable>
+      ) : null}
+      {historyOpen && !historyLoading && !historyFailed ? <ProvenanceTimeline lines={history} /> : null}
 
       {/* The record's technical facts, closed by default (as on the check result). */}
-      <Pressable
-        onPress={() => setTechOpen((o) => !o)}
-        style={styles.techToggle}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: techOpen }}
-      >
-        <Text style={styles.historyTitle}>Technical details</Text>
-        <Ionicons name={techOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
-      </Pressable>
-      {techOpen ? (
+      {seen ? (
+        <Pressable
+          onPress={() => setTechOpen((o) => !o)}
+          style={styles.techToggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: techOpen }}
+        >
+          <Text style={styles.historyTitle}>Technical details</Text>
+          <Ionicons name={techOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
+      {asset && techOpen ? (
         <View style={styles.facts}>
           <Fact label="Record number" value={asset.tokenId} />
           <Fact label="Owner" value={shortenAddress(owner)} />
@@ -235,11 +298,18 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   image: { width: "100%", height: "100%" },
+  retry: { color: colors.accent, fontSize: fontSize.sm, fontWeight: "700", marginTop: spacing.sm },
+  waiting: { marginTop: spacing.md, gap: spacing.sm },
+  waitingCard: { marginTop: spacing.lg },
+  missing: { marginTop: spacing.md },
+  missingText: { color: colors.textSecondary, fontSize: fontSize.sm },
   historyToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xl, paddingVertical: spacing.sm, gap: spacing.md },
   historyHead: { flex: 1, gap: 2 },
   // A heading beside its arrow: no margin under it, so the two line up.
   historyTitle: { color: colors.text, fontSize: fontSize.lg, fontWeight: "700" },
-  historyLatest: { color: colors.textMuted, fontSize: fontSize.sm },
+  // As tall as the line that takes its place, so nothing moves when it does.
+  historyWaiting: { height: 19, justifyContent: "center" },
+  historyLatest: { lineHeight: 19, color: colors.textMuted, fontSize: fontSize.sm },
   techToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.sm, paddingVertical: spacing.sm },
   titleRow: {
     flexDirection: "row",

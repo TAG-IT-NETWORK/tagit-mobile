@@ -35,6 +35,8 @@ interface Props {
   uri: string | undefined;
   /** Blurhash placeholder painted while the image loads. */
   blurhash?: string;
+  /** A small copy already on this phone, shown until the photo itself is there. */
+  preview?: string;
   /** Token id — keeps recycled list cells from showing a stale image. */
   recyclingKey: string;
   /** Style for the loaded image (typically fill-parent). */
@@ -48,6 +50,7 @@ interface Props {
 export function AssetImage({
   uri,
   blurhash,
+  preview,
   recyclingKey,
   style,
   fallbackIconSize = 40,
@@ -61,8 +64,8 @@ export function AssetImage({
   return (
     <Image
       source={{ uri }}
-      placeholder={blurhash ? { blurhash } : undefined}
-      placeholderContentFit="cover"
+      placeholder={preview ? { uri: preview } : blurhash ? { blurhash } : undefined}
+      placeholderContentFit={preview ? "contain" : "cover"}
       contentFit="contain"
       cachePolicy="memory-disk"
       transition={IMAGE_TRANSITION_MS}
