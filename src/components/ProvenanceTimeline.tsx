@@ -4,39 +4,41 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme/colors";
 import { spacing, fontSize } from "../theme/spacing";
 import { formatTimestamp } from "../config/constants";
-import type { ProvenanceEvent } from "../vault/types";
+import type { HistoryLine } from "../vault/history";
 
-const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  AssetMinted: "sparkles",
-  TagBound: "link",
-  StateChanged: "swap-horizontal",
-  Transfer: "arrow-forward",
+const ICONS: Record<HistoryLine["icon"], keyof typeof Ionicons.glyphMap> = {
+  registered: "sparkles",
+  tag: "link",
+  released: "pricetag",
+  owned: "person",
+  reported: "alert",
+  retired: "leaf",
+  moved: "arrow-forward",
+  other: "ellipse",
 };
 
-interface Props {
-  events: ProvenanceEvent[];
-}
+/** When a line happened, in words. */
+export const historyWhen = (line: Pick<HistoryLine, "timestamp">): string =>
+  line.timestamp ? formatTimestamp(line.timestamp) : "Date not recorded";
 
-/** Vertical provenance timeline (oldest → newest). */
-export function ProvenanceTimeline({ events }: Props) {
-  if (events.length === 0) {
+/** Vertical history of an item (oldest → newest). */
+export function ProvenanceTimeline({ lines }: { lines: readonly HistoryLine[] }) {
+  if (lines.length === 0) {
     return <Text style={styles.empty}>No history available yet.</Text>;
   }
   return (
     <View>
-      {events.map((e, i) => (
-        <View key={`${e.txHash}-${i}`} style={styles.row}>
+      {lines.map((line, i) => (
+        <View key={line.key} style={styles.row}>
           <View style={styles.gutter}>
             <View style={styles.dot}>
-              <Ionicons name={ICONS[e.type] ?? "ellipse"} size={16} color={colors.textInverse} />
+              <Ionicons name={ICONS[line.icon]} size={16} color={colors.textInverse} />
             </View>
-            {i < events.length - 1 && <View style={styles.line} />}
+            {i < lines.length - 1 && <View style={styles.line} />}
           </View>
           <View style={styles.body}>
-            <Text style={styles.label}>{e.label}</Text>
-            <Text style={styles.meta}>
-              {e.timestamp ? formatTimestamp(e.timestamp) : "Date not recorded"}
-            </Text>
+            <Text style={styles.label}>{line.text}</Text>
+            <Text style={styles.meta}>{historyWhen(line)}</Text>
           </View>
         </View>
       ))}

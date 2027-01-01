@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -17,8 +17,10 @@ import { AssetImage } from "../components/AssetImage";
 import { usePhotoRatio } from "../hooks/usePhotoRatio";
 import { useWallet } from "../wallet/useWallet";
 import { useAccountStore } from "../account/store";
-import { ProvenanceTimeline } from "../components/ProvenanceTimeline";
+import { ItemServices } from "../components/ItemServices";
+import { ProvenanceTimeline, historyWhen } from "../components/ProvenanceTimeline";
 import { OwnerActionsPanel } from "../components/OwnerActionsPanel";
+import { historyLines } from "../vault/history";
 import { stateColor, stateLabel } from "../vault/lifecycle";
 import { STATE_CLAIMED } from "../wallet/transfer";
 import { shortenAddress, shortenHash } from "../config/constants";
@@ -34,6 +36,8 @@ export function VaultDetailScreen({ route, navigation }: Props) {
   // The photo's box takes the photo's own shape, so it is never cropped.
   const [heroRatio, onHeroSize] = usePhotoRatio(asset ? detailImageUri(asset) : undefined);
   const [techOpen, setTechOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const history = useMemo(() => historyLines(asset?.provenance ?? []), [asset?.provenance]);
   const { activeAddress } = useWallet();
   // The email account's address, for the Manage section only. Send below
   // stays with this phone's key: nothing is sent from the email account.
@@ -61,6 +65,11 @@ export function VaultDetailScreen({ route, navigation }: Props) {
       ?.navigate("Ask", { screen: "Chat", params: { assetTokenId: tokenId }, initial: false });
   };
 
+  // The Tap tab checks the tag; the brand's pages then show there and here.
+  const goTap = () => {
+    navigation.getParent<NavigationProp<RootTabParamList>>()?.navigate("Tap", { screen: "Home" });
+  };
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -78,6 +87,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
 
   const badge = stateColor(asset.stateCode);
   const heroUri = detailImageUri(asset);
+  const latest = history[history.length - 1];
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
@@ -105,6 +115,8 @@ export function VaultDetailScreen({ route, navigation }: Props) {
       </View>
 
       {asset.description ? <Text style={styles.description}>{asset.description}</Text> : null}
+
+      <ItemServices tokenId={asset.tokenId} stateCode={stateCode} onTap={goTap} />
 
       <Pressable
         onPress={askAboutThis}
@@ -152,10 +164,24 @@ export function VaultDetailScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>History</Text>
-        <ProvenanceTimeline events={asset.provenance} />
-      </View>
+      {/* Closed by default: the last step says where the item stands. */}
+      <Pressable
+        onPress={() => setHistoryOpen((o) => !o)}
+        style={styles.historyToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: historyOpen }}
+      >
+        <View style={styles.historyHead}>
+          <Text style={styles.historyTitle}>History</Text>
+          {!historyOpen ? (
+            <Text style={styles.historyLatest}>
+              {latest ? `${latest.text} · ${historyWhen(latest)}` : "No history available yet."}
+            </Text>
+          ) : null}
+        </View>
+        <Ionicons name={historyOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
+      </Pressable>
+      {historyOpen ? <ProvenanceTimeline lines={history} /> : null}
 
       {/* The record's technical facts, closed by default (as on the check result). */}
       <Pressable
@@ -164,7 +190,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
         accessibilityRole="button"
         accessibilityState={{ expanded: techOpen }}
       >
-        <Text style={styles.sectionTitle}>Technical details</Text>
+        <Text style={styles.historyTitle}>Technical details</Text>
         <Ionicons name={techOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
       </Pressable>
       {techOpen ? (
@@ -208,7 +234,12 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   image: { width: "100%", height: "100%" },
-  techToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.lg, paddingVertical: spacing.sm },
+  historyToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xl, paddingVertical: spacing.sm, gap: spacing.md },
+  historyHead: { flex: 1, gap: 2 },
+  // A heading beside its arrow: no margin under it, so the two line up.
+  historyTitle: { color: colors.text, fontSize: fontSize.lg, fontWeight: "700" },
+  historyLatest: { color: colors.textMuted, fontSize: fontSize.sm },
+  techToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.sm, paddingVertical: spacing.sm },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",

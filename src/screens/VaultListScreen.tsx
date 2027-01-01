@@ -170,53 +170,56 @@ export function VaultListScreen({ navigation }: Props) {
   return (
     <View style={styles.screen}>
       {phoneKeyNotice}
-      <View style={styles.searchWrap}>
-        <Ionicons name="search" size={18} color={colors.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search name or number"
-          placeholderTextColor={colors.textMuted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          accessibilityLabel="Search items"
-        />
-        {query.length > 0 && (
-          <Pressable onPress={() => setQuery("")} hitSlop={14} accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-          </Pressable>
+      {/* Search and filters stay put; the cards pass under the line below them. */}
+      <View style={styles.controls}>
+        <View style={styles.searchWrap}>
+          <Ionicons name="search" size={18} color={colors.textMuted} />
+          <TextInput
+            style={styles.searchInput}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search name or number"
+            placeholderTextColor={colors.textMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel="Search items"
+          />
+          {query.length > 0 && (
+            <Pressable onPress={() => setQuery("")} hitSlop={14} accessibilityLabel="Clear search">
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            </Pressable>
+          )}
+        </View>
+
+        {(chipStates.length >= 2 || retiredCount > 0) && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={styles.chipsRow}
+            contentContainerStyle={styles.chipsContent}
+          >
+            {(["ALL", ...chipStates] as StateFilter[]).map((s) => {
+              const selected = stateFilter === s;
+              return (
+                <Pressable
+                  key={s}
+                  onPress={() => setStateFilter(s)}
+                  style={[styles.chip, selected && styles.chipSelected]}
+                  hitSlop={{ top: 4, bottom: 4 }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                    {s === "ALL" ? "All" : STATE_DISPLAY_NAMES[s]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         )}
       </View>
-
-      {(chipStates.length >= 2 || retiredCount > 0) && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          style={styles.chipsRow}
-          contentContainerStyle={styles.chipsContent}
-        >
-          {(["ALL", ...chipStates] as StateFilter[]).map((s) => {
-            const selected = stateFilter === s;
-            return (
-              <Pressable
-                key={s}
-                onPress={() => setStateFilter(s)}
-                style={[styles.chip, selected && styles.chipSelected]}
-                hitSlop={{ top: 4, bottom: 4 }}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-              >
-                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                  {s === "ALL" ? "All" : STATE_DISPLAY_NAMES[s]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      )}
 
       <FlatList
         data={filtered}
@@ -282,6 +285,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.bg,
     padding: spacing.lg,
+  },
+  // Space under the buttons and a hairline, so a card sliding up never touches
+  // them. Never squeezed by the list below.
+  controls: {
+    flexShrink: 0,
+    paddingBottom: spacing.sm + spacing.xs,
+    backgroundColor: colors.bg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
   searchWrap: {
     flexDirection: "row",
