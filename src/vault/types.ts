@@ -131,6 +131,8 @@ export interface ProvenanceEvent {
 
 /** Full asset detail incl. metadata + provenance timeline. */
 export interface AssetDetail extends AssetSummary {
+  /** True when the owner keeps the item private: the answer then holds only what anyone may see. */
+  restricted?: boolean;
   description?: string;
   tokenURI?: string;
   /** Tag hash bound to this token (bytes32), if bound. */

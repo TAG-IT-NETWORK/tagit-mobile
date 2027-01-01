@@ -18,10 +18,13 @@ import { colors } from "../theme/colors";
 export function ItemServices({
   tokenId,
   stateCode,
+  restricted,
   onTap,
 }: {
   tokenId: string;
   stateCode: number;
+  /** The owner keeps this item private. */
+  restricted?: boolean;
   /** Open the Tap tab. */
   onTap: () => void;
 }) {
@@ -36,7 +39,7 @@ export function ItemServices({
     }, []),
   );
 
-  const view = itemServicesView(tap, { tokenId, stateCode }, Date.now());
+  const view = itemServicesView(tap, { tokenId, stateCode, restricted }, Date.now());
   if (view.kind === "hidden") return null;
 
   return (
@@ -47,6 +50,8 @@ export function ItemServices({
         </Text>
         {view.kind === "ready" ? (
           <BrandPages key={view.tap.cmac} tap={view.tap} pages={view.tap.pages} />
+        ) : view.kind === "tapped" ? (
+          <Text style={styles.line}>{ITEM_SERVICES_COPY.tapped}</Text>
         ) : (
           <>
             <Text style={styles.line}>{ITEM_SERVICES_COPY.tapFirst}</Text>

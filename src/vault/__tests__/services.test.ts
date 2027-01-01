@@ -19,11 +19,22 @@ describe("return, warranty, repair and shop on the item page", () => {
     expect(itemServicesView(null, item(4), NOW)).toEqual({ kind: "tap-first" });
   });
 
-  it("never show for a tap of another item, an old tap, or a brand that offers none", () => {
+  it("do not ask for a tap again right after one: no pages yet, or none offered", () => {
+    expect(itemServicesView(tap({ pages: [] }), item(4), NOW)).toEqual({ kind: "tapped" });
+    expect(itemServicesView(tap({ pages: [], at: NOW - TAP_LIVES_MS }), item(4), NOW).kind).toBe("tap-first");
+    expect(itemServicesView(tap({ pages: [], record: "71" }), item(4), NOW).kind).toBe("tap-first");
+  });
+
+  it("stay away from an item its owner keeps private, tapped or not", () => {
+    expect(itemServicesView(tap(), { ...item(4), restricted: true }, NOW)).toEqual({ kind: "hidden" });
+    expect(itemServicesView(null, { ...item(4), restricted: true }, NOW)).toEqual({ kind: "hidden" });
+    expect(src("screens/VaultDetailScreen.tsx")).toMatch(/<ItemServices [^>]*restricted=\{asset\.restricted\}/);
+  });
+
+  it("never show for a tap of another item or an old tap", () => {
     expect(itemServicesView(tap({ record: "71" }), item(4), NOW).kind).toBe("tap-first");
     expect(itemServicesView(tap({ record: null } as unknown as Partial<FreshTap>), item(4), NOW).kind).toBe("tap-first");
     expect(itemServicesView(tap({ at: NOW - TAP_LIVES_MS - 1 }), item(4), NOW).kind).toBe("tap-first");
-    expect(itemServicesView(tap({ pages: [] }), item(4), NOW).kind).toBe("tap-first");
   });
 
   it("stay away from an item that is not released or owned, tapped or not", () => {

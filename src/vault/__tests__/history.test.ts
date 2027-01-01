@@ -26,6 +26,18 @@ describe("an item's history in plain words", () => {
     expect(lines.slice(4).map((l) => l.text)).toEqual(["Reported", "Report cleared", "Retired"]);
   });
 
+  it("says a report was cleared whatever state the item went back to", () => {
+    const text = (...e: ProvenanceEvent[]) => historyLines(e).map((l) => l.text);
+    expect(text(state("0xa", 3, 5), state("0xb", 5, 3))).toEqual(["Reported", "Report cleared"]);
+    expect(text(state("0xa", 2, 5), state("0xb", 5, 2))).toEqual(["Reported", "Report cleared"]);
+    expect(text(state("0xa", 5, 6))).toEqual(["Retired"]);
+  });
+
+  it("keeps the new owner when a report is cleared to someone else", () => {
+    const back = [at("Transfer", "0xe", { from: "0x1", to: "0x2" }), state("0xe", 5, 4)];
+    expect(historyLines(back).map((l) => l.text)).toEqual(["Given to a new owner", "Report cleared"]);
+  });
+
   it("keeps a step that has no state of its own", () => {
     expect(historyLines([at("Transfer", "0xg", {})]).map((l) => l.text)).toEqual(["Given to a new owner"]);
     expect(historyLines([at("AssetMinted", "0xh", {}), at("TagBound", "0xi", {})]).map((l) => l.text)).toEqual(["Registered", "Tag attached"]);

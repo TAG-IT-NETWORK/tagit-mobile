@@ -33,7 +33,10 @@ function lineOf(event: ProvenanceEvent): Pick<HistoryLine, "icon" | "text"> {
     case "StateChanged": {
       const to = stateOf(event.data?.to);
       if (to === undefined || to === "NONE") break;
-      if (to === "CLAIMED" && stateOf(event.data?.from) === "FLAGGED") return { icon: "owned", text: "Report cleared" };
+      // Clearing a report puts the item back where it was: released, owned, ...
+      if (stateOf(event.data?.from) === "FLAGGED" && to !== "RECYCLED") {
+        return { icon: ICON_BY_STATE[to] ?? "other", text: "Report cleared" };
+      }
       return { icon: ICON_BY_STATE[to] ?? "other", text: STATE_DISPLAY_NAMES[to] ?? "Record updated" };
     }
     case "AssetMinted":
@@ -46,14 +49,22 @@ function lineOf(event: ProvenanceEvent): Pick<HistoryLine, "icon" | "text"> {
   return { icon: "other", text: "Record updated" };
 }
 
+/** The state a step leaves the item in already says what these events say. */
+const SAID_BY: Record<string, string> = { AssetMinted: "MINTED", TagBound: "BOUND", Transfer: "CLAIMED" };
+
 /**
  * One line per step, in the order given (oldest first). Events of one step
- * share its transaction: the state it left the item in says it best, so the
- * others are left out. An event with no transaction stands alone.
+ * share its transaction; one that only repeats the state it left the item in
+ * is left out. A new owner named while a report is cleared is news, so it
+ * stays. An event with no transaction stands alone.
  */
 export function historyLines(events: readonly ProvenanceEvent[]): HistoryLine[] {
-  const hasState = new Set(events.filter((e) => e.type === "StateChanged" && e.txHash).map((e) => e.txHash));
+  const said = new Set(
+    events
+      .filter((e) => e.type === "StateChanged" && e.txHash && stateOf(e.data?.from) !== "FLAGGED")
+      .map((e) => `${e.txHash}:${stateOf(e.data?.to)}`),
+  );
   return events
-    .filter((e) => e.type === "StateChanged" || !hasState.has(e.txHash))
+    .filter((e) => !(e.type in SAID_BY && said.has(`${e.txHash}:${SAID_BY[e.type]}`)))
     .map((e, i) => ({ key: `${e.txHash}-${i}`, ...lineOf(e), ...(e.timestamp ? { timestamp: e.timestamp } : {}) }));
 }

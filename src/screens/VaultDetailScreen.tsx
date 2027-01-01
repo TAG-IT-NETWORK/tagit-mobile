@@ -66,8 +66,9 @@ export function VaultDetailScreen({ route, navigation }: Props) {
   };
 
   // The Tap tab checks the tag; the brand's pages then show there and here.
+  // `pop`: back to its own first screen, not a second one over an old result.
   const goTap = () => {
-    navigation.getParent<NavigationProp<RootTabParamList>>()?.navigate("Tap", { screen: "Home" });
+    navigation.getParent<NavigationProp<RootTabParamList>>()?.navigate("Tap", { screen: "Home", pop: true });
   };
 
   if (loading) {
@@ -116,7 +117,7 @@ export function VaultDetailScreen({ route, navigation }: Props) {
 
       {asset.description ? <Text style={styles.description}>{asset.description}</Text> : null}
 
-      <ItemServices tokenId={asset.tokenId} stateCode={stateCode} onTap={goTap} />
+      <ItemServices tokenId={asset.tokenId} stateCode={stateCode} restricted={asset.restricted} onTap={goTap} />
 
       <Pressable
         onPress={askAboutThis}
