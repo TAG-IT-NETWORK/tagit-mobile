@@ -10,6 +10,7 @@
  */
 import type { ScanRecord } from "../types/challenge";
 import { gridImageUri } from "../vault/display";
+import { isRetired } from "../vault/filter";
 import type { AssetSummary } from "../vault/types";
 import { ASK_COPY } from "./copy";
 
@@ -66,7 +67,8 @@ export function checkedChoices(records: ScanRecord[], now: Date, max = 3): AskCh
 /** Owned items not already offered above, newest change first. */
 export function ownedChoices(assets: AssetSummary[], skip: ReadonlySet<string>, max = 8): AskChoice[] {
   return assets
-    .filter((a) => /^\d+$/.test(a.tokenId) && !skip.has(a.tokenId))
+    // Retired items are not offered: they left the owner's everyday list.
+    .filter((a) => /^\d+$/.test(a.tokenId) && !skip.has(a.tokenId) && !isRetired(a))
     .slice()
     .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
     .slice(0, max)

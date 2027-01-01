@@ -16,6 +16,7 @@ import { useEmailAccount } from "../account/session";
 import { useAccountStore } from "../account/store";
 import { useMyItems } from "../account/useMyItems";
 import { resetSignIn } from "../account/useSignIn";
+import { inUse } from "../vault/filter";
 import type { Address } from "viem";
 import { useWallet } from "../wallet/useWallet";
 import { useBalance } from "../wallet/useBalance";
@@ -109,6 +110,8 @@ export function SettingsScreen() {
   const tabs = useNavigation<NavigationProp<RootTabParamList>>();
   const { activeAddress, mode, forget } = useWallet();
   const { assets } = useMyItems();
+  // Retired items left the everyday list, so they are not counted here.
+  const itemCount = inUse(assets).length;
   const emailAccount = useEmailAccount();
   const emailAddress = useAccountStore((s) => s.address);
   const { records, clear: clearHistory, refresh: refreshHistory } = useHistory();
@@ -158,10 +161,10 @@ export function SettingsScreen() {
             style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
             onPress={() => tabs.navigate("Vault", { screen: "VaultList" })}
             accessibilityRole="button"
-            accessibilityLabel={`${assets.length} items. Open My items.`}
+            accessibilityLabel={`${itemCount} items. Open My items.`}
           >
-            <Text style={styles.statNumber}>{assets.length}</Text>
-            <Text style={styles.statLabel}>{assets.length === 1 ? "Item" : "Items"}</Text>
+            <Text style={styles.statNumber}>{itemCount}</Text>
+            <Text style={styles.statLabel}>{itemCount === 1 ? "Item" : "Items"}</Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
