@@ -3,7 +3,8 @@ import { View, Text, Pressable, StyleSheet } from "react-native";
 import { colors } from "../theme/colors";
 import { spacing, radius, fontSize } from "../theme/spacing";
 import { stateColor, stateLabel } from "../vault/lifecycle";
-import { gridImageUri, listedBadgeLabel, type PricedAsset } from "../vault/display";
+import { gridImageUri, knownHeroUri, listedBadgeLabel, type PricedAsset } from "../vault/display";
+import { rememberPhotoRatio } from "../vault/photoRatio";
 import { AssetImage } from "./AssetImage";
 
 interface Props {
@@ -34,6 +35,11 @@ export function AssetCard({ asset, onPress, accountLabel }: Props) {
           recyclingKey={asset.tokenId}
           style={styles.image}
           fallbackIconSize={40}
+          onSize={(width, height) => {
+            // The item page's photo has this shape too: its box opens right.
+            const hero = knownHeroUri(asset);
+            if (hero) rememberPhotoRatio(hero, width, height);
+          }}
         />
       </View>
       <Text style={styles.title} numberOfLines={1}>

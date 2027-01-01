@@ -129,7 +129,7 @@ export interface ProvenanceEvent {
   data?: Record<string, unknown>;
 }
 
-/** Full asset detail incl. metadata + provenance timeline. */
+/** Full asset detail incl. metadata. */
 export interface AssetDetail extends AssetSummary {
   /** True when the owner keeps the item private: the answer then holds only what anyone may see. */
   restricted?: boolean;
@@ -140,7 +140,8 @@ export interface AssetDetail extends AssetSummary {
   /** Raw flags byte from getAsset. */
   flags: number;
   attributes?: Array<{ trait_type: string; value: string | number }>;
-  provenance: ProvenanceEvent[];
+  /** Its history: only in the server's full answer, which the app does not wait for (services/assets.ts). */
+  provenance?: ProvenanceEvent[];
   // ── additive blocks (META-T38; absent on legacy/unmigrated tokens) ──
   /** Catalog product identity, when the token has an anchored metadata doc. */
   product?: AssetProduct;

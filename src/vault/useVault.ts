@@ -9,9 +9,10 @@
  */
 import { useState, useEffect, useCallback, useRef } from "react";
 import { AppState } from "react-native";
-import { fetchAssetDetail } from "../services/assets";
+import { fetchAssetDetail, fetchAssetHistory } from "../services/assets";
+import { SeenAnswers, knownItem } from "./loaded";
 import { useVaultStore, ownerKey } from "./store";
-import type { AssetSummary, AssetDetail } from "./types";
+import type { AssetSummary, AssetDetail, ProvenanceEvent } from "./types";
 
 const EMPTY_ASSETS: AssetSummary[] = [];
 
@@ -68,41 +69,90 @@ export function useOwnedAssets(owner: string | null): ListState {
 }
 
 interface DetailState {
+  /** This visit's answer. Only this one may decide what a person can do. */
   asset: AssetDetail | null;
+  /** The same, or until it is here the answer of an earlier visit: to show, never to decide. */
+  seen: AssetDetail | null;
+  /** This visit's answer is on its way. */
   loading: boolean;
   error: string | null;
+  /** Ask again, after an error. */
+  retry: () => void;
 }
 
-/** Load detail + provenance for one token. */
-export function useAssetDetail(tokenId: string, refresh?: number): DetailState {
-  const [asset, setAsset] = useState<AssetDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+// Answers of this session: an item opened again shows at once, and is asked
+// for again behind it.
+const seenDetails = new SeenAnswers<AssetDetail>();
+const seenHistories = new SeenAnswers<ProvenanceEvent[]>();
+
+interface Visit<T> {
+  tokenId: string;
+  answer: T | null;
+  error: string | null;
+  asking: boolean;
+}
+
+/** One item's answer, for this visit, and what an earlier one left. Never another item's. */
+function useAnswer<T>(
+  tokenId: string,
+  kept: SeenAnswers<T>,
+  ask: (tokenId: string, after: number | undefined) => Promise<T>,
+  refresh: number | undefined,
+): { answer: T | null; seen: T | null; error: string | null; asking: boolean; retry: () => void } {
+  const [visit, setVisit] = useState<Visit<T> | null>(null);
+  const [tries, setTries] = useState(0);
+  const retry = useCallback(() => setTries((n) => n + 1), []);
 
   useEffect(() => {
-    // No token (e.g. Ask opened standalone) → nothing to load.
-    if (!tokenId) {
-      setLoading(false);
-      setAsset(null);
-      return;
-    }
+    // No token (e.g. Ask opened standalone): nothing to load.
+    if (!tokenId) return;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    fetchAssetDetail(tokenId)
-      .then((a) => {
-        if (!cancelled) setAsset(a);
-      })
-      .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load asset");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const { request, after } = kept.ask(tokenId, refresh);
+    setVisit({ tokenId, answer: null, error: null, asking: true });
+    ask(tokenId, after).then(
+      (answer) => {
+        // Kept even when the page is gone: it is there for the next visit.
+        kept.keep(tokenId, answer, request);
+        if (!cancelled) setVisit({ tokenId, answer, error: null, asking: false });
+      },
+      (e) => {
+        const error = e instanceof Error ? e.message : "Failed to load asset";
+        if (!cancelled) setVisit({ tokenId, answer: null, error, asking: false });
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [tokenId, refresh]);
+  }, [tokenId, refresh, tries, kept, ask]);
 
-  return { asset, loading, error };
+  if (!tokenId) return { answer: null, seen: null, error: null, asking: false, retry };
+  const own = visit?.tokenId === tokenId ? visit : null;
+  const answer = own?.answer ?? null;
+  return {
+    answer,
+    seen: answer ?? kept.get(tokenId, refresh),
+    error: own?.error ?? null,
+    asking: own?.asking ?? true,
+    retry,
+  };
+}
+
+/** One item's details, without its history. */
+export function useAssetDetail(tokenId: string, refresh?: number): DetailState {
+  const { answer, seen, error, asking, retry } = useAnswer(tokenId, seenDetails, fetchAssetDetail, refresh);
+  return { asset: answer, seen, loading: asking, error, retry };
+}
+
+/** One item's history, on its own: it takes seconds, and no page waits for it. */
+export function useAssetHistory(
+  tokenId: string,
+  refresh?: number,
+): { events: ProvenanceEvent[] | null; loading: boolean; failed: boolean; retry: () => void } {
+  const { seen, error, asking, retry } = useAnswer(tokenId, seenHistories, fetchAssetHistory, refresh);
+  return { events: seen, loading: asking && seen === null, failed: error !== null && seen === null, retry };
+}
+
+/** The item as My items last showed it: something to open its page with. */
+export function useKnownItem(tokenId: string): AssetSummary | null {
+  return useVaultStore((s) => knownItem(s.byOwner, tokenId));
 }

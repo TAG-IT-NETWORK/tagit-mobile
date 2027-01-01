@@ -31,6 +31,14 @@ export function detailImageUri(asset: AssetDetail): string | undefined {
 }
 
 /**
+ * The same hero photo, from what My items knows: the page can show it before
+ * the details arrive, and does not change it when they do.
+ */
+export function knownHeroUri(asset: AssetSummary): string | undefined {
+  return mediaVariantUrl(asset.thumb, "lg") ?? mediaVariantUrl(asset.image, "lg") ?? asset.image;
+}
+
+/**
  * Thumb for the verify Result screen: the sm CDN variant of the verifier-sent
  * image when derivable, else the image as-is (non-CDN URLs have no variants).
  */

@@ -1,7 +1,11 @@
 /**
  * Client for the tagit-services asset endpoints (Phase 0 backend).
  *   GET /api/v1/assets?owner=&chainId=        → owned summaries
- *   GET /api/v1/assets/:tokenId?chainId=      → detail + provenance
+ *   GET /api/v1/assets/:tokenId?view=lean     → detail, without its history
+ *   GET /api/v1/assets/:tokenId/provenance    → its history, on its own
+ *
+ * The history takes the server about four seconds to collect, the rest half a
+ * second: a page asks for the two apart and never waits for the history.
  *
  * META-T38: conditional-request variants. The detail endpoint sends a weak
  * ETag and honors If-None-Match with 304; the same machinery is applied to the
@@ -11,7 +15,7 @@
 import { API_URL, API_KEY } from "../config/env";
 import { BASE_SEPOLIA_CHAIN_ID } from "../onchain/addresses";
 import { mapAssetDetail, mapAssetSummary } from "../vault/mapAsset";
-import type { AssetSummary, AssetDetail } from "../vault/types";
+import type { AssetSummary, AssetDetail, ProvenanceEvent } from "../vault/types";
 
 export class AssetsApiError extends Error {
   constructor(
@@ -110,13 +114,36 @@ export async function fetchOwnedAssetsConditional(
   };
 }
 
-/** Fetch full detail + provenance for one asset. */
+/**
+ * Fetch one asset's detail, without its history (see fetchAssetHistory).
+ * `after` is the time of a change made here: with it, no copy kept from
+ * before that change can answer.
+ */
 export async function fetchAssetDetail(
   tokenId: string,
+  after?: number,
   chainId: number = BASE_SEPOLIA_CHAIN_ID,
 ): Promise<AssetDetail> {
-  const raw = await getJson<AssetDetail>(`/api/v1/assets/${tokenId}?chainId=${chainId}`);
+  const raw = await getJson<AssetDetail>(
+    `/api/v1/assets/${tokenId}?chainId=${chainId}&view=lean${after === undefined ? "" : `&after=${after}`}`,
+  );
   return mapAssetDetail(raw);
+}
+
+/**
+ * Fetch one asset's history, oldest first. Empty for an item its owner keeps
+ * private. Copies are kept on the way for some minutes; `after` (the time of
+ * a change made here) asks past them.
+ */
+export async function fetchAssetHistory(
+  tokenId: string,
+  after?: number,
+  chainId: number = BASE_SEPOLIA_CHAIN_ID,
+): Promise<ProvenanceEvent[]> {
+  const body = await getJson<{ provenance?: ProvenanceEvent[] }>(
+    `/api/v1/assets/${tokenId}/provenance?chainId=${chainId}${after === undefined ? "" : `&after=${after}`}`,
+  );
+  return Array.isArray(body.provenance) ? body.provenance : [];
 }
 
 /**
